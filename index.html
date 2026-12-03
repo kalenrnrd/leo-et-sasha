@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leo & Sasha</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-family: system-ui, "Segoe UI", sans-serif; color: #fff; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #hud { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+         background: rgba(0,0,0,.45); padding: 8px 16px; border-radius: 999px; opacity: 0; transition: opacity .4s; }
+  #hud.on { opacity: 1; }
+  #hud .heart { color: #ff5c8a; font-size: 20px; }
+  #hud .bar { width: 200px; height: 10px; background: rgba(255,255,255,.15); border-radius: 99px; overflow: hidden; }
+  #fill { height: 100%; width: 30%; background: linear-gradient(90deg,#ff9ab8,#ff3d77); transition: width .6s; }
+
+  #obj { position: fixed; top: 16px; left: 16px; background: rgba(0,0,0,.45); padding: 10px 14px; border-radius: 12px; font-size: 14px;
+         max-width: 300px; opacity: 0; transition: opacity .4s; }
+  #obj.on { opacity: 1; }
+  #obj b { color: #ff9ab8; display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 3px; }
+  #inv { position: fixed; top: 16px; right: 16px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 45vw; }
+  #inv span { background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 10px; font-size: 13px; }
+
+  #prompt { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: rgba(18,14,24,.88); padding: 10px 18px;
+            border-radius: 999px; font-size: 17px; border: 2px solid rgba(255,111,155,.6); cursor: pointer; display: none; white-space: nowrap; }
+  kbd { display: inline-block; background: #fff; color: #222; border-radius: 6px; padding: 1px 8px; font-weight: 800; margin-right: 8px; font-family: inherit; }
+  #help { position: fixed; left: 16px; bottom: 14px; font-size: 12px; opacity: .55; display: none; }
+
+  /* Bulle de dialogue au-dessus du personnage */
+  #bubble { position: fixed; left: 0; top: 0; transform: translate(-50%, -100%); width: max-content; max-width: min(360px, 80vw);
+            background: #fff; color: #1d1a22; border-radius: 18px; padding: 16px 18px 12px; font-size: 17px; line-height: 1.4;
+            box-shadow: 0 8px 28px rgba(0,0,0,.35); pointer-events: none; transition: opacity .15s; }
+  #bubble::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -13px; transform: translateX(-50%);
+                   border: 14px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  #bubble.hidden, #narr.hidden { opacity: 0; }
+  #name { position: absolute; top: -13px; left: 14px; padding: 3px 12px; border-radius: 999px; font-weight: 800; font-size: 13px; color: #fff; background: #555; }
+  #name.leo { background: #3d6bd6; } #name.sasha { background: #e0457b; } #name.moha { background: #8a3df0; }
+  #name.serv { background: #4f8a5a; } #name.kalen { background: #e05ab0; } #name.zoe { background: #2b2b33; } #name.enzo { background: #3f6fb5; }
+
+  /* Mini-jeu bowling */
+  #mini { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); width: min(520px, 90vw); text-align: center;
+          background: rgba(12,8,18,.88); border-radius: 16px; padding: 14px 18px 18px; transition: opacity .2s; }
+  #mini.hidden { opacity: 0; pointer-events: none; }
+  #mini .t { font-weight: 800; margin-bottom: 10px; }
+  #mini .track { position: relative; height: 26px; border-radius: 99px; overflow: hidden;
+                 background: linear-gradient(90deg, #6b2230 0%, #c9a23a 27.5%, #3fbf6a 44%, #3fbf6a 56%, #c9a23a 72.5%, #6b2230 100%); }
+  #mini .cur { position: absolute; top: -4px; width: 6px; height: 34px; background: #fff; border-radius: 3px; transform: translateX(-50%); box-shadow: 0 0 8px #fff; }
+  #bubble .more { display: block; text-align: right; font-size: 11px; opacity: .45; margin-top: 4px; }
+  .ghost { visibility: hidden; }
+
+  /* Narration : bandeau en haut */
+  #narr { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); width: min(680px, 92vw); text-align: center;
+          background: rgba(12,8,18,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 14px 20px 10px;
+          font-style: italic; font-size: 17px; line-height: 1.45; color: #e9e2f5; pointer-events: none; transition: opacity .2s; }
+  #narr small { display: block; font-style: normal; font-size: 11px; opacity: .5; margin-top: 4px; }
+
+  #choices { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(720px, 94vw); display: flex; flex-direction: column; gap: 8px; }
+  #choices .who { font-weight: 800; font-size: 13px; color: #9fb8ff; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 6px #000; }
+  #choices button { font: inherit; font-size: 16px; text-align: left; padding: 12px 16px; border-radius: 12px; cursor: pointer;
+                    border: 2px solid rgba(255,255,255,.14); background: rgba(24,18,34,.92); color: #fff; transition: transform .12s, border-color .12s, background .12s; }
+  #choices button:hover { transform: translateX(6px); border-color: #ff6f9b; background: rgba(60,26,50,.94); }
+  #choices button .k { display: inline-block; width: 22px; opacity: .55; }
+
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; transition: opacity .6s; }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  #menu { background: radial-gradient(ellipse at center, rgba(40,10,30,.35), rgba(10,5,15,.85)); }
+  #menu h1 { font-size: clamp(42px, 8vw, 84px); margin: 0 0 6px; letter-spacing: 1px; text-shadow: 0 4px 24px rgba(255,60,120,.5); }
+  #menu h1 span { color: #ff5c8a; }
+  #menu p, #end p { max-width: 560px; opacity: .85; font-size: 17px; line-height: 1.5; }
+  #menu .keys { font-size: 14px; opacity: .7; }
+  .btn { font: inherit; font-size: 20px; font-weight: 700; padding: 14px 42px; border-radius: 999px; border: 0; cursor: pointer; color: #fff;
+         background: linear-gradient(90deg,#ff7aa2,#ff3d77); box-shadow: 0 6px 24px rgba(255,61,119,.4); margin-top: 14px; transition: transform .12s; }
+  .btn:hover { transform: scale(1.05); }
+  #end { background: rgba(10,5,15,.78); }
+  #end h2 { font-size: clamp(32px, 6vw, 56px); margin: 0 0 8px; }
+  #end .score { color: #ff9ab8; font-weight: 700; }
+  #fade { background: #000; pointer-events: none; }
+  #card { pointer-events: none; }
+  #card div { font-size: clamp(26px, 5vw, 46px); font-weight: 800; text-shadow: 0 4px 20px rgba(0,0,0,.7); }
+  #card small { display: block; font-size: 16px; font-weight: 500; opacity: .85; margin-top: 6px; }
+  .pop { position: fixed; font-weight: 800; font-size: 22px; pointer-events: none; text-shadow: 0 2px 8px rgba(0,0,0,.6);
+         animation: pop 1.4s ease-out forwards; transform: translate(-50%, 0); }
+  .pop.up { color: #ff6f9b; } .pop.down { color: #9aa4b8; }
+  @keyframes pop { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -50px; } }
+  #music { position: fixed; right: 16px; bottom: 14px; font-size: 12px; opacity: .6; display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud"><span class="heart">❤</span><div class="bar"><div id="fill"></div></div></div>
+<div id="obj"><b>Objectif</b><span id="objText"></span></div>
+<div id="inv"></div>
+<div id="prompt"></div>
+<div id="help">ZQSD / WASD / flèches : marcher · Shift : courir · E : interagir</div>
+<div id="music"></div>
+<div id="bubble" class="hidden"><div id="name"></div><div id="text"></div><span class="more">▼ clic / espace</span></div>
+<div id="narr" class="hidden"><span id="narrText"></span><small>▼ clic / espace</small></div>
+<div id="choices"></div>
+<div id="mini" class="hidden"><div class="t">Appuie sur E / Espace quand le curseur est dans le vert !</div><div class="track"><div class="cur"></div></div></div>
+
+<div id="card" class="overlay hidden"><div></div></div>
+<div id="menu" class="overlay">
+  <h1>Leo <span>&</span> Sasha</h1>
+  <p>Leo a enfin décidé de tenter sa chance avec Sasha. Heureusement, Kalen et Zoé sont là pour l'aider.<br>Balade-toi, écoute leurs conseils… et fais les bons choix, sans être lourd.</p>
+  <p class="keys">ZQSD / WASD / flèches pour marcher · Shift pour courir · E pour interagir · Espace ou clic pour les dialogues · M pour couper le son · − / + pour le volume</p>
+  <button class="btn" id="play">Jouer</button>
+</div>
+<div id="end" class="overlay hidden">
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <p>Affinité finale : <span class="score" id="endScore"></span></p>
+  <button class="btn" id="replay">Rejouer</button>
+</div>
+<div id="fade" class="overlay hidden"></div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// =====================================================================
+// Rendu (réglé pour rester léger)
+// =====================================================================
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 140);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(3, 6, 4); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xfff4ea, 0.7); fill.position.set(0, 2, 6); scene.add(fill);
+
+const matCache = new Map();
+function M(color) {
+  if (typeof color === 'object') return color;
+  if (!matCache.has(color)) matCache.set(color, new THREE.MeshLambertMaterial({ color, flatShading: true }));
+  return matCache.get(color);
+}
+function mesh(geo, color, x = 0, y = 0, z = 0, parent) {
+  const m = new THREE.Mesh(geo, M(color));
+  m.position.set(x, y, z);
+  if (parent) parent.add(m);
+  return m;
+}
+const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, ...extra });
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const C = (rt, rb, h, s = 8) => new THREE.CylinderGeometry(rt, rb, h, s);
+const S = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
+
+function textTexture(lines, { w = 1024, h = 256, bg = null, color = '#fff' } = {}) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  if (bg) { if (typeof bg === 'function') bg(g, w, h); else { g.fillStyle = bg; g.fillRect(0, 0, w, h); } }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const l of lines) { g.font = l.font; g.fillStyle = l.color || color; g.fillText(l.text, w / 2, l.y * h, w * 0.94); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// =====================================================================
+// Personnages
+// =====================================================================
+function makeCharacter(o) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = new THREE.Group(); hip.position.set(s * 0.11, 0.8, 0); body.add(hip);
+    mesh(C(0.09, 0.08, 0.8, 6), o.pants, 0, -0.4, 0, hip);
+    mesh(B(0.16, 0.09, 0.27), o.shoes, 0, -0.755, 0.04, hip);
+    legs.push(hip);
+  }
+  mesh(C(o.shoulder, o.waist, 0.7), o.top, 0, 1.12, 0, body);
+
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(s * (o.shoulder + 0.05), 1.42, 0);
+    body.add(pivot);
+    const up = o.sleeveLen, low = 0.62 - o.sleeveLen;
+    mesh(C(0.072, 0.066, up, 6), o.top, 0, -up / 2, 0, pivot);
+    if (low > 0.01) mesh(C(0.055, 0.05, low, 6), o.skin, 0, -up - low / 2, 0, pivot);
+    mesh(S(0.065, 6, 5), o.skin, 0, -0.66, 0, pivot);
+    if (o.bracelets) mesh(new THREE.TorusGeometry(0.056, 0.012, 4, 10), 0xd9b25a, 0, -0.57, 0, pivot).rotation.x = Math.PI / 2;
+    pivot.rotation.z = s * 0.08;
+    arms.push(pivot);
+  }
+
+  mesh(C(0.06, 0.07, 0.12, 6), o.skin, 0, 1.5, 0, body);
+  const head = new THREE.Group(); head.position.y = 1.68; body.add(head);
+  mesh(S(0.2, 10, 8), o.skin, 0, 0.02, 0, head).scale.set(1, 1.1, 1);
+  const eyeGeo = S(0.026, 6, 5);
+  const eyeL = mesh(eyeGeo, o.eyes, -0.075, 0.04, 0.178, head);
+  const eyeR = mesh(eyeGeo, o.eyes, 0.075, 0.04, 0.178, head);
+  mesh(S(0.03, 5, 4), o.skin, 0, -0.01, 0.2, head).scale.set(1, 1.2, 1);
+  const mouth = mesh(B(0.08, 0.018, 0.02), o.lips, 0, -0.085, 0.182, head);
+
+  if (o.blush) {
+    const bm = basic(0xff8a9a, { transparent: true, opacity: 0.45 });
+    for (const s of [-1, 1]) {
+      const c = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), bm);
+      c.position.set(s * 0.115, -0.035, 0.16); c.rotation.y = s * 0.55; head.add(c);
+    }
+  }
+  if (o.earrings) for (const s of [-1, 1]) mesh(S(0.022, 6, 5), 0xd9b25a, s * 0.19, -0.08, 0.05, head);
+  if (o.glasses) {
+    const gm = new THREE.MeshLambertMaterial({ color: 0xe8e4dc, transparent: true, opacity: 0.75 });
+    for (const s of [-1, 1]) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.009, 4, 12), gm); r.position.set(s * 0.078, 0.04, 0.195); head.add(r);
+      const a = new THREE.Mesh(B(0.008, 0.008, 0.17), gm); a.position.set(s * 0.18, 0.045, 0.11); head.add(a);
+    }
+    const br = new THREE.Mesh(B(0.05, 0.008, 0.008), gm); br.position.set(0, 0.05, 0.2); head.add(br);
+  }
+
+  // cheveux
+  const hairMat = new THREE.MeshLambertMaterial({ color: o.hair, flatShading: true, side: THREE.DoubleSide });
+  const long = o.hairStyle === 'long';
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.215, 10, 8, 0, Math.PI * 2, 0, Math.PI * (long ? 0.5 : 0.55)), hairMat);
+  cap.position.set(0, 0.035, -0.01); cap.rotation.x = long ? -0.6 : -0.35; head.add(cap);
+  if (long) {
+    const back = new THREE.Mesh(B(0.4, 0.66, 0.13), hairMat); back.position.set(0, -0.24, -0.12); head.add(back);
+    for (const s of [-1, 1]) {
+      const side = new THREE.Mesh(B(0.075, 0.62, 0.17), hairMat);
+      side.position.set(s * 0.19, -0.22, -0.03); side.rotation.z = s * 0.06; head.add(side);
+    }
+  } else if (o.hairStyle === 'bun') {
+    const bun = new THREE.Mesh(S(0.1, 8, 6), hairMat); bun.position.set(0, 0.2, -0.14); head.add(bun);
+  } else if (o.hairStyle === 'fringe' || o.hairStyle === 'curly') {
+    cap.scale.setScalar(1.1);
+    const curly = o.hairStyle === 'curly';
+    if (!curly) { const fr = new THREE.Mesh(B(0.38, 0.1, 0.13), hairMat); fr.position.set(0, 0.13, 0.13); fr.rotation.x = 0.35; head.add(fr); }
+    const n = curly ? 12 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const tuft = new THREE.Mesh(curly ? S(0.065, 5, 4) : B(0.1, 0.07, 0.1), hairMat);
+      tuft.position.set(Math.cos(a) * 0.13, 0.2 + (curly ? (i % 2) * 0.03 : 0), Math.sin(a) * 0.11 - 0.01);
+      tuft.rotation.set(i * 0.7, i * 1.3, i * 0.5); head.add(tuft);
+    }
+    if (curly) for (let i = 0; i < 4; i++) { const c2 = new THREE.Mesh(S(0.06, 5, 4), hairMat); c2.position.set(-0.11 + i * 0.075, 0.16, 0.13); head.add(c2); }
+    for (const s of [-1, 1]) { const sd = new THREE.Mesh(B(0.06, 0.14, 0.2), hairMat); sd.position.set(s * 0.2, 0.05, -0.02); head.add(sd); }
+  }
+  if (o.capHat) {
+    mesh(new THREE.SphereGeometry(0.228, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.45), o.capHat, 0, 0.07, 0, head);
+    mesh(B(0.3, 0.025, 0.18), o.capHat, 0, 0.11, 0.2, head).rotation.x = 0.12;
+  }
+
+  // tenue
+  if (o.pearls) {
+    for (let i = 0; i < 11; i++) {
+      const a = Math.PI * (0.12 + 0.76 * i / 10);
+      mesh(S(0.017, 5, 4), 0xf4f1ea, Math.cos(a) * 0.13, 1.44 - Math.sin(a) * 0.04, Math.sin(a) * 0.135 + 0.05, body);
+    }
+    for (let i = 0; i < 4; i++) mesh(S(0.014, 5, 4), 0x6d6d6d, 0, 1.36 - i * 0.14, o.shoulder * 0.94 - i * 0.004, body);
+  }
+  if (o.lace) { // motif dentelle : petits points clairs
+    for (let i = 0; i < 18; i++) {
+      const a = (i % 6) / 6 * Math.PI * 0.9 + 0.12, row = Math.floor(i / 6);
+      mesh(S(0.012, 4, 3), 0x55505a, Math.cos(a) * o.shoulder * 0.9, 1.35 - row * 0.18, Math.sin(a) * o.shoulder * 0.95, body);
+    }
+  }
+  if (o.hood) {
+    mesh(new THREE.TorusGeometry(0.13, 0.06, 5, 10), o.top, 0, 1.47, -0.03, body).rotation.x = Math.PI / 2 - 0.25;
+    mesh(B(0.22, 0.14, 0.08), o.top, 0, 1.4, -0.2, body);
+    mesh(B(0.3, 0.14, 0.03), o.topDark, 0, 0.94, o.waist * 0.98, body);
+    for (const s of [-1, 1]) mesh(C(0.008, 0.008, 0.16, 4), 0x2a2a2a, s * 0.05, 1.34, o.shoulder * 0.95, body);
+  }
+  if (o.chain) mesh(new THREE.TorusGeometry(0.1, 0.014, 4, 14), 0xe2bc4a, 0, 1.4, 0.1, body).rotation.x = Math.PI / 2 - 0.5;
+  if (o.inner) mesh(B(0.16, 0.5, 0.03), o.inner, 0, 1.15, o.shoulder * 0.9, body);
+  if (o.apron) mesh(B(0.36, 0.7, 0.03), o.apron, 0, 0.95, o.waist + 0.01, body);
+
+  root.scale.setScalar(o.scale || 1);
+  return { root, body, head, arms, legs, eyeL, eyeR, mouth, phase: Math.random() * 10,
+           talking: false, emote: null, armBase: [0, 0], prop: null, walk: 0, stride: 0 };
+}
+
+function animChar(c, t, dt) {
+  let y = Math.sin(t * 2 + c.phase) * 0.012 * (1 - c.walk);
+  const sw = Math.sin(c.stride) * c.walk;
+  c.legs[0].rotation.x = sw * 0.6; c.legs[1].rotation.x = -sw * 0.6;
+  y += Math.abs(Math.cos(c.stride)) * 0.035 * c.walk;
+  c.arms[0].rotation.x = c.armBase[0] + Math.sin(t * 1.4 + c.phase) * 0.05 - sw * 0.5 * (c.armBase[0] ? 0 : 1);
+  c.arms[1].rotation.x = c.armBase[1] - Math.sin(t * 1.4 + c.phase) * 0.05 + sw * 0.5 * (c.armBase[1] ? 0 : 1);
+  c.mouth.scale.y = c.talking ? 1 + Math.abs(Math.sin(t * 17)) * 3.2 : 1;
+  const blink = ((t + c.phase) % 3.7) < 0.12 ? 0.15 : 1;
+  c.eyeL.scale.y = c.eyeR.scale.y = blink;
+  c.head.rotation.set(Math.sin(t * 0.7 + c.phase) * 0.03, Math.sin(t * 0.5 + c.phase) * 0.06, 0);
+  if (c.talking) c.head.rotation.x += Math.sin(t * 6) * 0.03;
+  const e = c.emote;
+  if (e) {
+    e.t += dt;
+    const k = Math.max(0, 1 - e.t / 0.9);
+    if (e.type === 'happy') y += Math.abs(Math.sin(e.t * 11)) * 0.12 * k;
+    if (e.type === 'annoyed') { c.head.rotation.y += Math.sin(e.t * 18) * 0.35 * k; c.head.rotation.x -= 0.1 * k; }
+    if (e.type === 'shy') c.head.rotation.x += 0.28 * Math.sin(Math.min(e.t / 1.2, 1) * Math.PI);
+    if (e.type === 'dance') { y += Math.abs(Math.sin(e.t * 6)) * 0.08; c.body.rotation.y = Math.sin(e.t * 3) * 0.3; }
+    if (e.t > (e.type === 'dance' ? 3 : 1.2)) { c.emote = null; c.body.rotation.y = 0; }
+  }
+  c.body.position.y = y;
+}
+function emote(c, type) { if (c) c.emote = { type, t: 0 }; }
+
+const leo = makeCharacter({
+  skin: 0xf1c7a8, hair: 0x3a2618, hairStyle: 'fringe', eyes: 0x2a1c12, lips: 0xb5776a,
+  top: 0x1c1c20, topDark: 0x141416, pants: 0x18181b, shoes: 0xe9e9e9, shoulder: 0.27, waist: 0.25, sleeveLen: 0.6,
+  glasses: true, hood: true, scale: 1.06,
+});
+const sasha = makeCharacter({
+  skin: 0xf6cfb3, hair: 0xb48a5e, hairStyle: 'long', eyes: 0x5d7656, lips: 0xd9737a,
+  top: 0x8d8d90, pants: 0x4b6a99, shoes: 0xf1ece4, shoulder: 0.22, waist: 0.2, sleeveLen: 0.24,
+  blush: true, earrings: true, bracelets: true, pearls: true, scale: 0.97,
+});
+// Kalen : meilleur pote de Leo. Zoé : meilleure amie de Sasha. Ils sont en couple.
+const makeKalen = () => makeCharacter({
+  skin: 0xecbf9a, hair: 0x2e1d14, hairStyle: 'curly', eyes: 0x2a1c12, lips: 0xb07462,
+  top: 0xf47cc6, pants: 0x2f3a4f, shoes: 0xf2f2f2, shoulder: 0.27, waist: 0.25, sleeveLen: 0.3,
+  glasses: true, scale: 1.05,
+});
+const makeZoe = () => makeCharacter({
+  skin: 0xf3c9ad, hair: 0x3a2418, hairStyle: 'long', eyes: 0x3a2a1a, lips: 0xc77a78,
+  top: 0x1c1b20, pants: 0x1e1e24, shoes: 0x222222, shoulder: 0.22, waist: 0.2, sleeveLen: 0.6,
+  lace: true, blush: true, scale: 0.96,
+});
+scene.add(leo.root, sasha.root);
+
+// =====================================================================
+// Effets
+// =====================================================================
+const hs = new THREE.Shape();
+hs.moveTo(0, 0.25);
+hs.bezierCurveTo(0, 0.3, -0.05, 0.42, -0.22, 0.42);
+hs.bezierCurveTo(-0.46, 0.42, -0.46, 0.12, -0.46, 0.12);
+hs.bezierCurveTo(-0.46, -0.08, -0.26, -0.28, 0, -0.45);
+hs.bezierCurveTo(0.26, -0.28, 0.46, -0.08, 0.46, 0.12);
+hs.bezierCurveTo(0.46, 0.12, 0.46, 0.42, 0.22, 0.42);
+hs.bezierCurveTo(0.05, 0.42, 0, 0.3, 0, 0.25);
+const heartGeo = new THREE.ShapeGeometry(hs, 5);
+const fx = [];
+function spawnHeart(c, spread = 0.4) {
+  const m = new THREE.Mesh(heartGeo, basic(0xff4f86, { transparent: true, side: THREE.DoubleSide }));
+  const p = new THREE.Vector3(); c.head.getWorldPosition(p);
+  m.position.set(p.x + (Math.random() - 0.5) * spread, p.y + 0.2, p.z + (Math.random() - 0.5) * spread);
+  m.scale.setScalar(0.08 + Math.random() * 0.06);
+  scene.add(m);
+  fx.push({ m, life: 0, vy: 0.5 + Math.random() * 0.4, wob: Math.random() * 6 });
+}
+function hearts(c, n, spread) { if (c) for (let i = 0; i < n; i++) setTimeout(() => spawnHeart(c, spread), i * 120); }
+const tweens = [];
+const tween = fn => tweens.push(fn);
+function popText(c, txt, up) {
+  const p = new THREE.Vector3(); c.head.getWorldPosition(p); p.y += 0.35; p.project(camera);
+  const el = document.createElement('div');
+  el.className = 'pop ' + (up ? 'up' : 'down'); el.textContent = txt;
+  el.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - p.y) / 2 * innerHeight) + 'px';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1500);
+}
+
+// =====================================================================
+// Musique
+// Mets ton propre fichier « Ma Bulle » dans musique/ma-bulle.mp3 :
+// il sera joué pendant le concert. Sinon, une petite instru générée.
+// =====================================================================
+const music = { el: null, ctx: null, master: null, timer: null, muted: false, vol: 0.25, fade: null };
+const musicEl = document.getElementById('music');
+const fileVol = () => music.muted ? 0 : music.vol;
+const synthVol = () => music.muted ? 0 : music.vol * 0.45;
+function musicLabel(txt) { musicEl.textContent = `${txt} — volume ${Math.round(music.vol * 100)} % (− / +) · M : couper`; musicEl.style.display = 'block'; }
+function startConcertMusic() {
+  if (music.el || music.timer) return; // déjà lancée
+  bgmStop(1200);
+  const a = new Audio('musique/ma-bulle.mp3');
+  a.loop = true; a.volume = 0;
+  a.play().then(() => {
+    music.el = a; musicLabel('♪ Ma Bulle');
+    // montée progressive du son
+    clearInterval(music.fade);
+    music.fade = setInterval(() => { if (!music.el) return clearInterval(music.fade); a.volume = Math.min(fileVol(), a.volume + 0.02); if (a.volume >= fileVol()) clearInterval(music.fade); }, 60);
+  }).catch(() => startSynth());
+}
+function fadeOutMusic(ms = 1500) {
+  return new Promise(res => {
+    if (!music.el) { stopMusic(); if (BGM[curEnv]) bgmStart(curEnv); return res(); }
+    const a = music.el, v0 = a.volume, t0 = performance.now();
+    clearInterval(music.fade);
+    music.fade = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / ms); a.volume = v0 * (1 - k);
+      if (k >= 1) { clearInterval(music.fade); stopMusic(); if (BGM[curEnv]) bgmStart(curEnv); res(); }
+    }, 50);
+  });
+}
+function setVolume(dv) {
+  music.vol = Math.max(0, Math.min(1, Math.round((music.vol + dv) * 20) / 20));
+  if (music.el) music.el.volume = fileVol();
+  if (music.master) music.master.gain.value = synthVol();
+  if (bgm.gain) bgm.gain.gain.setTargetAtTime(bgmVol(), music.ctx.currentTime, 0.05);
+  if (music.el) musicLabel('♪ Ma Bulle'); else if (music.timer) musicLabel('♪ Instru'); else if (bgm.timer) musicLabel('♪ Ambiance');
+}
+function startSynth() {
+  const ctx = music.ctx || (music.ctx = new (window.AudioContext || window.webkitAudioContext)());
+  ctx.resume();
+  const master = ctx.createGain(); master.gain.value = synthVol(); master.connect(ctx.destination); music.master = master;
+  const noise = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate);
+  const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const beat = 60 / 86, st = beat / 4;
+  const chords = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 65]];
+  const env = (node, t, a, peak, rel) => { node.gain.setValueAtTime(0.0001, t); node.gain.exponentialRampToValueAtTime(peak, t + a); node.gain.exponentialRampToValueAtTime(0.0001, t + a + rel); };
+  function kick(t) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25); env(g, t, 0.005, 1, 0.3); o.connect(g).connect(master); o.start(t); o.stop(t + 0.35); }
+  function hat(t, v) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'highpass'; f.frequency.value = 7000; env(g, t, 0.002, v, 0.05); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 0.08); }
+  function snare(t) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'bandpass'; f.frequency.value = 1800; env(g, t, 0.003, 0.6, 0.16); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 0.22); }
+  function pad(notes, t, d) { for (const n of notes) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = mtof(n); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + d); o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.05); } }
+  function bass(n, t) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = mtof(n - 24); env(g, t, 0.01, 0.5, beat * 0.9); o.connect(g).connect(master); o.start(t); o.stop(t + beat); }
+  let next = ctx.currentTime + 0.1, step = 0;
+  music.timer = setInterval(() => {
+    while (next < ctx.currentTime + 0.25) {
+      const s = step % 16, ch = chords[Math.floor(step / 16) % 4];
+      if (s === 0 || s === 10) kick(next);
+      if (s === 4 || s === 12) snare(next);
+      if (s % 2 === 0) hat(next, s % 4 === 2 ? 0.25 : 0.12);
+      if (s === 0) pad(ch, next, st * 16);
+      if (s === 0 || s === 6 || s === 8) bass(ch[0], next);
+      next += st; step++;
+    }
+  }, 60);
+  musicLabel('♪ Instru (ajoute musique/ma-bulle.mp3)');
+}
+function stopMusic() {
+  clearInterval(music.fade);
+  if (music.el) { music.el.pause(); music.el = null; }
+  if (music.timer) { clearInterval(music.timer); music.timer = null; }
+  if (music.master) { music.master.disconnect(); music.master = null; }
+  musicEl.style.display = 'none';
+}
+function toggleMute() {
+  music.muted = !music.muted;
+  clearInterval(music.fade);
+  if (music.el) music.el.volume = fileVol();
+  if (music.master) music.master.gain.value = synthVol();
+  if (bgm.gain) bgm.gain.gain.setTargetAtTime(bgmVol(), music.ctx.currentTime, 0.05);
+  if (sfxBus) sfxBus.gain.value = music.muted ? 0 : 0.5;
+}
+
+// =====================================================================
+// Bruitages & petite musique d'ambiance (WebAudio, aucun fichier)
+// =====================================================================
+function actx() {
+  const c = music.ctx || (music.ctx = new (window.AudioContext || window.webkitAudioContext)());
+  if (c.state === 'suspended') c.resume();
+  return c;
+}
+let sfxBus = null, noiseBuf = null;
+function bus() {
+  const c = actx();
+  if (!sfxBus) { sfxBus = c.createGain(); sfxBus.connect(c.destination); }
+  sfxBus.gain.value = music.muted ? 0 : 0.5;
+  return sfxBus;
+}
+function noiseBuffer(c) {
+  if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  return noiseBuf;
+}
+function tone(freq, dur, { type = 'sine', vol = 0.3, at = 0, slide = 0, attack = 0.005, out = null } = {}) {
+  const c = actx(), t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out || bus()); o.start(t); o.stop(t + dur + 0.03);
+}
+function hiss(dur, { vol = 0.2, at = 0, type = 'bandpass', f = 1500, f2 = 0, q = 1, out = null } = {}) {
+  const c = actx(), t = c.currentTime + at, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+  s.buffer = noiseBuffer(c); s.loop = true; fl.type = type; fl.frequency.setValueAtTime(f, t);
+  if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur); fl.Q.value = q;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl).connect(g).connect(out || bus()); s.start(t); s.stop(t + dur + 0.03);
+}
+// une « voix » par personnage pour les petits blips de dialogue
+const VOICE = { leo: 210, sasha: 400, kalen: 250, zoe: 360, enzo: 185, moha: 165, serv: 320 };
+const sfx = {
+  blip(who) { const f = VOICE[who]; if (f) tone(f * (0.9 + Math.random() * 0.25), 0.05, { type: 'square', vol: 0.03 }); },
+  click() { tone(660, 0.06, { type: 'triangle', vol: 0.15 }); tone(990, 0.06, { type: 'triangle', vol: 0.1, at: 0.04 }); },
+  pop() { tone(500, 0.1, { vol: 0.2, slide: 1.8 }); },
+  item() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.25, { type: 'triangle', vol: 0.12, at: i * 0.07 })); },
+  good() { tone(660, 0.18, { vol: 0.16 }); tone(880, 0.3, { vol: 0.16, at: 0.09 }); },
+  great() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.32, { vol: 0.14, at: i * 0.08 })); },
+  bad() { tone(230, 0.32, { type: 'sawtooth', vol: 0.06, slide: 0.6 }); },
+  step() { hiss(0.07, { vol: 0.045, type: 'lowpass', f: 420 }); },
+  whoosh() { hiss(0.9, { vol: 0.1, f: 300, f2: 3000, q: 0.8 }); },
+  roll() { hiss(1.7, { vol: 0.12, type: 'lowpass', f: 160, f2: 360 }); tone(58, 1.7, { vol: 0.12, attack: 0.25 }); },
+  crash(n) { for (let i = 0; i < Math.min(n, 8); i++) { tone(900 + Math.random() * 900, 0.14, { type: 'triangle', vol: 0.08, at: i * 0.035, slide: 0.7 }); hiss(0.09, { vol: 0.1, f: 2500, at: i * 0.035 }); } },
+  gutter() { tone(150, 0.55, { type: 'sawtooth', vol: 0.06, slide: 0.5 }); },
+  splat() { hiss(0.2, { vol: 0.22, type: 'lowpass', f: 900, f2: 200 }); tone(180, 0.16, { vol: 0.12, slide: 0.5 }); },
+  cheer() { hiss(1.6, { vol: 0.07, f: 1200, q: 0.5 }); sfx.great(); },
+};
+
+// Musique de fond : une petite boucle douce différente pour chaque lieu
+const BGM = {
+  tea:     { bpm: 76,  lead: 'triangle', drums: 0, chords: [[60, 64, 67, 71], [57, 60, 64, 67], [62, 65, 69, 72], [55, 59, 62, 65]] },
+  school:  { bpm: 104, lead: 'square',   drums: 1, chords: [[60, 64, 67], [67, 71, 74], [69, 72, 76], [65, 69, 72]] },
+  bowling: { bpm: 116, lead: 'square',   drums: 2, chords: [[57, 60, 64], [62, 65, 69], [64, 68, 71], [57, 60, 64]] },
+  park:    { bpm: 84,  lead: 'sine',     drums: 0, chords: [[65, 69, 72, 76], [64, 67, 71, 74], [62, 65, 69, 72], [60, 64, 67, 71]] },
+  bridge:  { bpm: 68,  lead: 'sine',     drums: 0, chords: [[57, 60, 64, 67], [53, 57, 60, 64], [60, 64, 67, 71], [55, 59, 62, 65]] },
+};
+const bgm = { timer: null, gain: null, style: null };
+let curEnv = null;
+const bgmVol = () => music.muted ? 0.0001 : Math.max(0.0001, music.vol * 0.55);
+function bgmStart(style) {
+  const cfg = BGM[style];
+  if (!cfg) return bgmStop();
+  if (bgm.timer && bgm.style === style) return;
+  bgmStop();
+  const c = actx(), g = c.createGain();
+  g.gain.value = 0.0001; g.connect(c.destination); g.gain.setTargetAtTime(bgmVol(), c.currentTime, 0.7);
+  bgm.gain = g; bgm.style = style;
+  const st = 60 / cfg.bpm / 2, mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const note = (m, t, d, type, v) => { const o = c.createOscillator(), n = c.createGain(); o.type = type; o.frequency.value = mtof(m);
+    n.gain.setValueAtTime(0.0001, t); n.gain.linearRampToValueAtTime(v, t + Math.min(0.08, d * 0.3)); n.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(n).connect(g); o.start(t); o.stop(t + d + 0.05); };
+  let next = c.currentTime + 0.15, step = 0, last = 0;
+  bgm.timer = setInterval(() => {
+    while (next < c.currentTime + 0.35) {
+      const s = step % 8, ch = cfg.chords[Math.floor(step / 8) % cfg.chords.length];
+      if (s === 0) for (const m of ch) note(m, next, st * 8, 'triangle', 0.035);
+      if (s === 0 || s === 4) note(ch[0] - 24, next, st * 3.5, 'sine', 0.16);
+      if (s % 2 === 1 || Math.random() < 0.4) {
+        if (Math.random() < 0.6) { let m = ch[Math.floor(Math.random() * ch.length)] + 12; if (Math.abs(m - last) > 7 && last) m = ch[(ch.indexOf(m - 12) + 1) % ch.length] + 12; last = m; note(m, next, st * 1.6, cfg.lead, cfg.lead === 'square' ? 0.018 : 0.045); }
+      }
+      if (cfg.drums) {
+        if (s === 0 || s === 4) tone(110, 0.18, { vol: 0.18, slide: 0.4, out: g, at: next - c.currentTime });
+        if (cfg.drums > 1 && (s === 2 || s === 6)) hiss(0.12, { vol: 0.06, f: 1800, out: g, at: next - c.currentTime });
+        if (s % 2 === 1) hiss(0.04, { vol: 0.025, type: 'highpass', f: 7000, out: g, at: next - c.currentTime });
+      }
+      next += st; step++;
+    }
+  }, 80);
+  if (!music.el && !music.timer) musicLabel('♪ Ambiance');
+}
+function bgmStop(ms = 700) {
+  if (!bgm.timer) return;
+  clearInterval(bgm.timer); bgm.timer = null;
+  const g = bgm.gain, c = music.ctx;
+  g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0.0001, c.currentTime, ms / 3000);
+  setTimeout(() => g.disconnect(), ms + 600);
+  bgm.gain = null; bgm.style = null;
+}
+
+// =====================================================================
+// Décors
+// Chaque décor : groupe, départ, limites, obstacles (cercles / boîtes),
+// PNJ, sortie, caméra, update().
+// =====================================================================
+function setLights(o) {
+  scene.background = new THREE.Color(o.bg);
+  scene.fog = new THREE.Fog(o.fog ?? o.bg, o.near, o.far);
+  hemi.color.set(o.sky); hemi.groundColor.set(o.ground); hemi.intensity = o.hemi;
+  sun.color.set(o.sun); sun.intensity = o.sunI; sun.position.set(...o.sunPos);
+  fill.intensity = o.fill ?? 0.7;
+}
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const wall = (w, h, color, x, y, z, ry, g) => { // visible seulement depuis l'intérieur
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ color }));
+  m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m;
+};
+function teapot(x, y, z, color, g) {
+  const t = new THREE.Group(); t.position.set(x, y, z); g.add(t);
+  mesh(S(0.09, 8, 6), color, 0, 0.08, 0, t).scale.y = 0.85;
+  mesh(C(0.03, 0.04, 0.04, 6), color, 0, 0.16, 0, t);
+  mesh(C(0.012, 0.02, 0.1, 5), color, 0.1, 0.1, 0, t).rotation.z = -0.9;
+  mesh(new THREE.TorusGeometry(0.045, 0.012, 4, 8, Math.PI), color, -0.09, 0.08, 0, t).rotation.z = Math.PI / 2;
+}
+function cake(x, y, z, colA, colB, g) {
+  mesh(C(0.11, 0.11, 0.07, 10), colA, x, y + 0.035, z, g);
+  mesh(C(0.11, 0.11, 0.025, 10), colB, x, y + 0.083, z, g);
+  mesh(S(0.025, 5, 4), 0xd8304a, x, y + 0.11, z, g);
+}
+function place(c, x, z, ry, g) { c.root.position.set(x, 0, z); c.root.rotation.y = ry; g.add(c.root); return c; }
+const extraBody = C(0.19, 0.22, 1.05, 6), extraHead = S(0.16, 6, 5);
+function extra(x, z, top, skin, g) { // figurant très simple (2 formes, peu coûteux)
+  const p = new THREE.Group(); p.position.set(x, 0, z);
+  mesh(extraBody, top, 0, 0.6, 0, p); mesh(extraHead, skin, 0, 1.3, 0, p);
+  p.rotation.y = Math.random() * Math.PI * 2; g.add(p); return p;
+}
+
+const ENVS = {
+  // ---------------- Salon de thé « En Toute Simplicithé » ----------------
+  tea() {
+    const g = new THREE.Group();
+    setLights({ bg: 0x2a2320, near: 14, far: 30, sky: 0xfff3e2, ground: 0x8a7560, hemi: 1.1, sun: 0xfff0d8, sunI: 0.8, sunPos: [-4, 6, 3], fill: 0.55 });
+    const W = 5.5, D = 4;
+    mesh(B(2 * W, 0.1, 2 * D + 2), 0xc9a074, 0, -0.05, 0.5, g);
+    for (let i = -10; i <= 10; i++) mesh(B(0.025, 0.01, 2 * D + 2), 0xa88058, i * 0.5, 0.005, 0.5, g);
+    wall(2 * W, 3.6, 0xf4ebdd, 0, 1.8, -D, 0, g);
+    mesh(B(2 * W, 1.0, 0.06), 0x9cb497, 0, 0.5, -D + 0.03, g);
+    wall(2 * D + 2, 3.6, 0xdde7d4, -W, 1.8, 0.5, Math.PI / 2, g);
+    wall(2 * D + 2, 3.6, 0xdde7d4, W, 1.8, 0.5, -Math.PI / 2, g);
+    // enseigne
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshBasicMaterial({ map: textTexture([
+      { text: 'En Toute Simplicithé', font: 'italic 700 76px "Segoe Script","Brush Script MT",cursive', color: '#3e5a3a', y: 0.45 },
+      { text: 'SALON DE THÉ · TARARE', font: '600 34px system-ui', color: '#8a6f4e', y: 0.84 },
+    ], { bg: '#fbf6ec' }) }));
+    sign.position.set(-0.6, 2.75, -D + 0.08); g.add(sign);
+    mesh(B(3.75, 1.02, 0.05), 0x6b8a64, -0.6, 2.75, -D + 0.04, g);
+    // fenêtre (mur gauche)
+    mesh(B(0.04, 1.4, 2.2), basic(0xfff3cf), -W + 0.03, 1.8, -1.4, g);
+    mesh(B(0.06, 1.5, 0.06), 0xffffff, -W + 0.06, 1.8, -1.4, g);
+    mesh(B(0.06, 0.06, 2.3), 0xffffff, -W + 0.06, 1.8, -1.4, g);
+    // porte (mur droit)
+    mesh(B(0.05, 2.3, 1.2), 0x6b8a64, W - 0.03, 1.15, 2.6, g);
+    mesh(B(0.06, 1.1, 0.8), basic(0xfff3cf), W - 0.05, 1.5, 2.6, g);
+    // étagère de thés (au mur, ne bloque pas)
+    for (let r = 0; r < 3; r++) {
+      mesh(B(2.2, 0.05, 0.24), 0x8a6a48, -3.4, 1.4 + r * 0.45, -D + 0.13, g);
+      for (let i = 0; i < 9; i++) mesh(C(0.07, 0.07, 0.2, 7), [0xc96d5a, 0x6b8a64, 0xd9b25a, 0x3e5a7a, 0xe6d3b8][(i + r * 2) % 5], -4.35 + i * 0.24, 1.53 + r * 0.45, -D + 0.13, g);
+    }
+    // comptoir + vitrine
+    mesh(B(3.2, 1.0, 0.8), 0xe9e0cf, 3.3, 0.5, -2.6, g);
+    mesh(B(3.3, 0.06, 0.9), 0x8a6a48, 3.3, 1.03, -2.6, g);
+    mesh(B(3.22, 0.25, 0.82), 0x9cb497, 3.3, 0.12, -2.6, g);
+    const glass = new THREE.Mesh(B(1.8, 0.4, 0.7), new THREE.MeshLambertMaterial({ color: 0xdff3ff, transparent: true, opacity: 0.3, depthWrite: false }));
+    glass.position.set(2.8, 1.27, -2.6); g.add(glass);
+    cake(2.2, 1.06, -2.6, 0xf2d7b6, 0xff9ab8, g); cake(2.6, 1.06, -2.6, 0x6b3e2a, 0x3d2216, g);
+    cake(3.0, 1.06, -2.6, 0xfff0d0, 0xa7d17a, g); cake(3.4, 1.06, -2.6, 0xf2d7b6, 0xf7e06b, g);
+    teapot(4.4, 1.06, -2.6, 0xffffff, g);
+    // 3 tables bien espacées (A : Sasha, B : milieu, C : Kalen & Zoé)
+    const tables = [[-3.3, -1.5], [0.0, 0.6], [-3.0, 2.7]];
+    const pots = [0xf0c8c8, 0xffffff, 0xc8dcc8];
+    tables.forEach(([x, z], i) => {
+      mesh(C(0.5, 0.5, 0.05, 12), 0xf6f1e7, x, 0.78, z, g);
+      mesh(C(0.04, 0.04, 0.76, 6), 0x6b5a48, x, 0.39, z, g);
+      mesh(C(0.22, 0.25, 0.03, 8), 0x6b5a48, x, 0.015, z, g);
+      for (const s of [-1, 1]) {
+        mesh(B(0.42, 0.05, 0.42), 0x9cb497, x + s * 0.78, 0.46, z, g);
+        mesh(B(0.05, 0.5, 0.42), 0x9cb497, x + s * 0.98, 0.72, z, g);
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mesh(B(0.04, 0.44, 0.04), 0x6b5a48, x + s * 0.78 + a * 0.17, 0.22, z + b * 0.17, g);
+      }
+      teapot(x - 0.1, 0.8, z, pots[i], g);
+      mesh(C(0.05, 0.04, 0.06, 8), 0xffffff, x + 0.2, 0.83, z + 0.1, g);
+      mesh(C(0.004, 0.004, 1.2, 3), 0x333333, x, 3.0, z, g);
+      mesh(new THREE.ConeGeometry(0.2, 0.18, 10, 1, true), 0x3e5a3a, x, 2.4, z, g);
+      mesh(S(0.06, 6, 5), basic(0xfff1c0), x, 2.3, z, g);
+    });
+    const pl = new THREE.PointLight(0xffd9a0, 2, 9, 1.5); pl.position.set(-1, 2.3, 0); g.add(pl);
+    for (const [x, z] of [[-5.0, -3.5], [5.0, 0.6], [-5.0, 4.3]]) {
+      mesh(C(0.22, 0.16, 0.4, 8), 0xd9c3a5, x, 0.2, z, g);
+      mesh(new THREE.IcosahedronGeometry(0.45, 0), 0x5e8f55, x, 0.78, z, g);
+    }
+
+    const serv = makeCharacter({ skin: 0xe8b996, hair: 0x2b1a12, hairStyle: 'bun', eyes: 0x2a1c12, lips: 0xc06a6a,
+      top: 0xf3e6d6, pants: 0x3a3a40, shoes: 0x222222, shoulder: 0.22, waist: 0.2, sleeveLen: 0.4, apron: 0x6b8a64, scale: 0.96 });
+    place(serv, 3.3, -3.45, 0, g);
+    const kalen = place(makeKalen(), -1.6, 2.9, -Math.PI / 2 - 0.3, g);
+    const zoe = place(makeZoe(), -2.4, -0.25, -0.8, g);
+    sasha.root.position.set(-3.3, 0, -0.2); sasha.root.rotation.y = 0.5;
+    return {
+      g, start: [4.2, 2.6], startRot: -Math.PI / 2 - 0.3,
+      bounds: [-W + 0.45, W - 0.45, -3.25, D + 1.2],
+      boxes: [[1.6, 5.0, -3.1, -2.15]],
+      circles: [...tables.map(([x, z]) => [x, z, 1.2]), [-5.0, -3.5, 0.35], [5.0, 0.6, 0.35], [-5.0, 4.3, 0.35]],
+      npcs: { serv, kalen, zoe },
+      exit: [4.6, 2.6], camOff: [0, 3.6, 5.4], camX: [-2.4, 2.4],
+    };
+  },
+
+  // ---------------- Parc ----------------
+  park() {
+    const g = new THREE.Group();
+    setLights({ bg: 0x9fd6ff, near: 16, far: 45, sky: 0xdff3ff, ground: 0x5b8a3c, hemi: 1.1, sun: 0xfff3d6, sunI: 1.3, sunPos: [4, 8, 3] });
+    mesh(new THREE.CircleGeometry(45, 20), 0x77b255, 0, 0, 0, g).rotation.x = -Math.PI / 2;
+    mesh(new THREE.PlaneGeometry(40, 2.2), 0xe3cf9c, 0, 0.02, 0.6, g).rotation.x = -Math.PI / 2;
+    seed = 11;
+    const circles = [];
+    for (let i = 0; i < 30; i++) {
+      const x = (rnd() - 0.5) * 34, z = -4 - rnd() * 16;
+      const h = 0.9 + rnd() * 0.8, c = [0x3f8f3f, 0x4fa34a, 0x2f7a3a][i % 3];
+      mesh(C(0.1, 0.14, h, 5), 0x7a5230, x, h / 2, z, g);
+      mesh(new THREE.ConeGeometry(0.7 + rnd() * 0.4, 1.6, 6), c, x, h + 0.6, z, g);
+      mesh(new THREE.ConeGeometry(0.5 + rnd() * 0.3, 1.2, 6), c, x, h + 1.3, z, g);
+      circles.push([x, z, 0.4]);
+    }
+    for (let i = 0; i < 12; i++) { const x = (rnd() - 0.5) * 30, z = -3.9 - rnd() * 0.3; mesh(new THREE.IcosahedronGeometry(0.4 + rnd() * 0.2, 0), 0x4f9a44, x, 0.3, z, g); }
+    // banc
+    mesh(B(1.6, 0.08, 0.45), 0x9b6a3c, -2.6, 0.48, -1.3, g);
+    mesh(B(1.6, 0.4, 0.06), 0x9b6a3c, -2.6, 0.75, -1.52, g);
+    for (const s of [-1, 1]) mesh(B(0.06, 0.48, 0.4), 0x333333, -2.6 + s * 0.7, 0.24, -1.3, g);
+    mesh(C(0.05, 0.07, 2.6, 6), 0x2f3a3a, 3.6, 1.3, -1.2, g);
+    mesh(S(0.16, 6, 5), basic(0xfff6cf), 3.6, 2.7, -1.2, g);
+    const pond = mesh(new THREE.CircleGeometry(2.2, 16), 0x5fa8d8, 6.5, 0.015, -2.8, g); pond.rotation.x = -Math.PI / 2; pond.scale.y = 0.6;
+    for (let i = 0; i < 34; i++) {
+      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.9;
+      mesh(C(0.01, 0.01, 0.2, 3), 0x3f8f3f, -6.5 + Math.cos(a) * r, 0.1, -1.8 + Math.sin(a) * r * 0.7, g);
+      mesh(S(0.06, 5, 4), [0xff6f91, 0xffd166, 0xffffff, 0xc77dff][i % 4], -6.5 + Math.cos(a) * r, 0.22, -1.8 + Math.sin(a) * r * 0.7, g);
+    }
+    mesh(new THREE.CircleGeometry(1.1, 12), 0x6b4a2f, -6.5, 0.012, -1.8, g).rotation.x = -Math.PI / 2;
+    // stand de glaces
+    mesh(B(1.4, 0.9, 0.7), 0xffffff, 0.8, 0.55, -3.2, g);
+    mesh(B(1.46, 0.2, 0.76), 0xff9ab8, 0.8, 0.88, -3.2, g);
+    mesh(C(0.02, 0.02, 1.2, 4), 0x999999, 0.8, 1.5, -3.2, g);
+    mesh(new THREE.ConeGeometry(0.9, 0.4, 8), 0xff6f91, 0.8, 2.2, -3.2, g);
+    // panneau du stand
+    mesh(C(0.025, 0.025, 1.1, 4), 0x6b4a2f, 1.85, 0.55, -2.8, g);
+    const iceSign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshBasicMaterial({ map: textTexture([
+      { text: 'GLACES', font: '900 120px system-ui', color: '#ff4f86', y: 0.32 },
+      { text: 'Plus de fraise :(', font: '600 70px system-ui', color: '#5a3a2a', y: 0.72 },
+    ], { bg: '#fff8ec', w: 512, h: 320 }) }));
+    iceSign.position.set(1.85, 1.3, -2.77); g.add(iceSign);
+    mesh(B(0.96, 0.61, 0.03), 0x6b4a2f, 1.85, 1.3, -2.8, g);
+    for (let i = 0; i < 6; i++) {
+      const cx = (i - 2.5) * 7 + rnd() * 2, cy = 9 + rnd() * 2;
+      for (let j = 0; j < 4; j++) mesh(new THREE.IcosahedronGeometry(1 + rnd(), 0), basic(0xffffff), cx + j * 1.1, cy + rnd() * 0.5, -26, g);
+    }
+    const ice = new THREE.Group();
+    mesh(new THREE.ConeGeometry(0.05, 0.16, 6), 0xd9a35b, 0, -0.08, 0, ice).rotation.x = Math.PI;
+    mesh(S(0.062, 6, 5), 0xffa6c9, 0, 0.02, 0, ice);
+    ice.position.set(0, -0.68, 0.06); ice.rotation.x = 0.9;
+    sasha.arms[1].add(ice); sasha.armBase[1] = -0.9; sasha.prop = ice;
+    sasha.root.position.set(3.5, 0, -0.6); sasha.root.rotation.y = -0.4;
+    // Kalen et Zoé « cachés » derrière le banc
+    const kalen = place(makeKalen(), -3.0, -2.2, 0.2, g);
+    const zoe = place(makeZoe(), -2.3, -2.25, -0.2, g);
+    return {
+      g, start: [-9, 1.2], startRot: Math.PI / 2,
+      bounds: [-12, 12, -3.6, 3.6],
+      boxes: [[-3.45, -1.75, -1.6, -1.05], [0.05, 1.55, -3.6, -2.8]],
+      circles: [...circles, [3.6, -1.2, 0.2], [1.85, -2.8, 0.15], [6.5, -2.8, 1.6], [7.8, -2.8, 1.2], [5.2, -2.8, 1.2]],
+      npcs: { kalen, zoe }, exit: [11, 0.8], camOff: [0, 3.4, 5.6],
+    };
+  },
+
+  // ---------------- Concert de Moha MMZ ----------------
+  concert() {
+    const g = new THREE.Group();
+    setLights({ bg: 0x0b0716, near: 12, far: 40, sky: 0x6a4cff, ground: 0x1a0f22, hemi: 0.6, sun: 0xff4fd8, sunI: 0.6, sunPos: [0, 6, -4], fill: 0.5 });
+    mesh(new THREE.PlaneGeometry(60, 60), 0x221c2c, 0, 0, 0, g).rotation.x = -Math.PI / 2;
+    mesh(B(11, 1.2, 4), 0x2a2a35, 0, 0.6, -7.5, g);
+    mesh(B(11, 0.05, 4), 0x16161c, 0, 1.22, -7.5, g);
+    const screenMat = new THREE.MeshBasicMaterial({ map: textTexture([
+      { text: 'MOHA MMZ', font: '900 190px Impact, "Arial Black", system-ui', color: '#ffffff', y: 0.46 },
+      { text: 'ÉLYSÉE MONTMARTRE', font: '700 54px system-ui', color: '#ffd6f2', y: 0.85 },
+    ], { bg: (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#5b1bd6'); gr.addColorStop(1, '#ff2e8a'); c.fillStyle = gr; c.fillRect(0, 0, w, h); } }) });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.2), screenMat); screen.position.set(0, 3.7, -9.4); g.add(screen);
+    mesh(B(8.3, 2.5, 0.1), 0x111111, 0, 3.7, -9.48, g);
+    for (const s of [-1, 1]) {
+      mesh(B(0.2, 6.5, 0.2), 0x555566, s * 5.6, 3.25, -5.6, g);
+      for (let i = 0; i < 3; i++) { mesh(B(1.1, 0.9, 0.9), 0x15151a, s * 4.9, 1.65 + i * 0.92, -6.2, g); mesh(C(0.3, 0.3, 0.02, 10), 0x333340, s * 4.9, 1.65 + i * 0.92, -5.74, g).rotation.x = Math.PI / 2; }
+    }
+    mesh(B(11.4, 0.2, 0.2), 0x555566, 0, 6.5, -5.6, g);
+    const beams = [];
+    const beamCols = [0xff3d9a, 0x7a5cff, 0x2ee6ff, 0xffd23d, 0xff3d9a];
+    for (let i = 0; i < 5; i++) {
+      const piv = new THREE.Group(); piv.position.set(-4 + i * 2, 6.4, -5.6); g.add(piv);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(1.3, 7, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: beamCols[i], transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      cone.position.y = -3.5; piv.add(cone); beams.push(piv);
+      mesh(C(0.15, 0.2, 0.25, 8), 0x222222, 0, 0, 0, piv);
+    }
+    const stageLight = new THREE.PointLight(0xff4fd8, 6, 14, 1.4); stageLight.position.set(0, 4, -4); g.add(stageLight);
+    for (let x = -5.2; x <= 5.2; x += 0.8) mesh(B(0.75, 1.0, 0.1), 0x8a8a95, x, 0.5, -4.9, g);
+    // stand merch
+    mesh(B(2, 1, 0.8), 0x2b2b35, 6.2, 0.5, 3.2, g);
+    const merch = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.5), new THREE.MeshBasicMaterial({ map: textTexture([{ text: 'MERCH', font: '900 150px Impact, system-ui', color: '#ff7ad1', y: 0.5 }], { bg: '#120c1a', w: 512, h: 160 }) }));
+    merch.position.set(6.2, 1.9, 2.75); g.add(merch);
+    mesh(C(0.03, 0.03, 1, 4), 0x555555, 5.4, 1.5, 2.9, g); mesh(C(0.03, 0.03, 1, 4), 0x555555, 7.0, 1.5, 2.9, g);
+    for (let i = 0; i < 6; i++) mesh(C(0.012, 0.012, 0.25, 4), basic([0x39ff88, 0xff3df2, 0x3dd5ff][i % 3]), 5.5 + i * 0.28, 1.05, 3.1, g).rotation.z = Math.PI / 2;
+    // public
+    const crowd = [];
+    const bodyGeo = C(0.19, 0.22, 1.05, 6), headGeo = S(0.16, 6, 5);
+    const tops = [0x2c2c38, 0x7a2f4a, 0x2f4a7a, 0x4a4a4a, 0x6b3fa0, 0x1f6b5a, 0xa04a2f];
+    const skins = [0xf1c7a8, 0xd9a27e, 0x8d5a3b, 0xf6cfb3, 0xb87a56];
+    seed = 3;
+    const circles = [];
+    for (let i = 0; i < 32; i++) {
+      let x, z;
+      do { x = (rnd() - 0.5) * 12; z = -4.3 + rnd() * 5.2; }
+      while ((Math.abs(x + 1.6) < 1.4 && z < -2.2) || (Math.abs(x) < 1.2 && z > 1.4) || (Math.abs(x - 3.8) < 1.3 && Math.abs(z - 1.2) < 1.1) || (Math.abs(x + 1.6) < 0.9));
+      const p = new THREE.Group(); p.position.set(x, 0, z);
+      mesh(bodyGeo, tops[i % tops.length], 0, 0.6, 0, p);
+      mesh(headGeo, skins[i % skins.length], 0, 1.3, 0, p);
+      if (i % 3 === 0) mesh(C(0.012, 0.012, 0.3, 4), basic(0x39ff88), 0.24, 1.45, 0, p).rotation.z = 0.3;
+      p.rotation.y = Math.PI + (rnd() - 0.5) * 0.6;
+      p.userData.ph = rnd() * 6; p.userData.sp = 4 + rnd() * 3;
+      g.add(p); crowd.push(p); circles.push([x, z, 0.35]);
+    }
+    // Moha MMZ (silhouette stylisée)
+    const moha = makeCharacter({ skin: 0xd9a27e, hair: 0x15100c, hairStyle: 'fringe', eyes: 0x1a120c, lips: 0x9a5e50,
+      top: 0x23232b, topDark: 0x1a1a20, pants: 0x1a1a1f, shoes: 0xf2f2f2, shoulder: 0.27, waist: 0.25, sleeveLen: 0.6,
+      inner: 0xf2f2f2, chain: true, capHat: 0x111111, scale: 1.08 });
+    const mic = new THREE.Group();
+    mesh(C(0.02, 0.015, 0.2, 6), 0x222222, 0, 0.05, 0, mic); mesh(S(0.04, 6, 5), 0x888888, 0, 0.17, 0, mic);
+    mic.position.set(0, -0.68, 0.06); mic.rotation.x = 2.0; moha.arms[1].add(mic);
+    moha.armBase[1] = -2.0;
+    moha.root.position.set(0, 1.22, -7); g.add(moha.root);
+
+    const kalen = place(makeKalen(), 3.5, 1.1, Math.PI - 0.4, g);
+    const zoe = place(makeZoe(), 4.2, 1.3, Math.PI + 0.3, g);
+    sasha.root.position.set(-1.6, 0, -3.9); sasha.root.rotation.y = Math.PI - 0.2;
+    let mohaX = 0;
+    return {
+      g, start: [0, 4.8], startRot: Math.PI,
+      bounds: [-7.2, 7.2, -4.4, 5.6],
+      boxes: [[5.1, 7.3, 2.7, 3.7]], circles,
+      npcs: { moha, kalen, zoe }, exit: [-6.2, 5.0], camOff: [0, 3.8, 5.6],
+      update(t, dt) {
+        beams.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.8 + i * 1.3) * 0.45; b.rotation.x = Math.cos(t * 0.6 + i) * 0.25; });
+        stageLight.color.setHSL((t * 0.08) % 1, 0.8, 0.6);
+        screenMat.color.setHSL((t * 0.05) % 1, 0.35, 0.85);
+        crowd.forEach(p => { p.position.y = Math.abs(Math.sin(t * p.userData.sp * 0.5 + p.userData.ph)) * 0.12; });
+        if (!moha.talking && focus !== moha) {
+          const nx = Math.sin(t * 0.35) * 3;
+          moha.walk = Math.min(1, Math.abs(nx - mohaX) / dt / 2); moha.stride += dt * 6;
+          moha.root.rotation.y = Math.max(-0.6, Math.min(0.6, (nx - mohaX) / dt * 0.4));
+          mohaX = nx; moha.root.position.x = nx;
+        } else { moha.walk = 0; moha.root.rotation.y *= 0.9; }
+      },
+    };
+  },
+
+  // ---------------- Cour du lycée ----------------
+  school() {
+    const g = new THREE.Group();
+    setLights({ bg: 0xbfe3ff, near: 18, far: 50, sky: 0xeef7ff, ground: 0x8a8a80, hemi: 1.1, sun: 0xfff2dc, sunI: 1.2, sunPos: [5, 8, 4] });
+    mesh(new THREE.PlaneGeometry(60, 60), 0x9c9a94, 0, 0, 0, g).rotation.x = -Math.PI / 2;
+    for (const x of [-3, 3]) mesh(new THREE.PlaneGeometry(0.08, 6), 0xf2f2f2, x, 0.02, 1, g).rotation.x = -Math.PI / 2;
+    mesh(new THREE.RingGeometry(1.1, 1.18, 24), 0xf2f2f2, 0, 0.02, 1, g).rotation.x = -Math.PI / 2;
+    // bâtiment (inspiré du lycée Notre-Dame de Bel Air : rez-de-chaussée orangé, étages crème, toit de tuiles)
+    mesh(B(22, 6, 2), 0xeadcc2, 0, 3, -7.2, g);
+    mesh(B(22.05, 2.4, 2.05), 0xd9814f, 0, 1.2, -7.2, g);
+    for (let i = 0; i < 6; i++) { const r = mesh(B(22.4, 0.12, 0.5), 0xa65a43, 0, 6.05 + i * 0.12, -6.3 - i * 0.38, g); r.rotation.x = 0.3; }
+    mesh(B(22.4, 0.7, 1.2), 0xa65a43, 0, 6.5, -7.6, g);
+    for (let i = -9; i <= 9; i += 2) {
+      mesh(B(1.2, 1.1, 0.05), basic(0xbfdcf0), i, 4.1, -6.18, g);
+      mesh(B(1.3, 0.08, 0.1), 0xffffff, i, 3.5, -6.15, g);
+      if (Math.abs(i) > 2) mesh(B(1.4, 1.2, 0.05), basic(0x9fc4dc), i, 1.3, -6.17, g);
+    }
+    // entrée vitrée avec piliers blancs
+    mesh(B(3.2, 2.2, 0.06), basic(0x7fa8c4), 0, 1.1, -6.16, g);
+    for (const x of [-1.6, -0.55, 0.55, 1.6]) mesh(B(0.08, 2.2, 0.1), 0x3a3a3a, x, 1.1, -6.12, g);
+    for (const x of [-2.1, 2.1]) mesh(B(0.35, 2.4, 0.35), 0xf4f1ea, x, 1.2, -6.0, g);
+    mesh(B(4.6, 0.25, 0.9), 0xf4f1ea, 0, 2.5, -5.85, g);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.9), new THREE.MeshBasicMaterial({ map: textTexture([
+      { text: 'Lycée Notre-Dame de Bel Air', font: '700 96px system-ui', color: '#6b2f8a', y: 0.45 },
+      { text: 'ENSEMBLE SCOLAIRE CATHOLIQUE DE TARARE', font: '600 34px system-ui', color: '#5a9a3a', y: 0.84 },
+    ], { bg: '#fbf8f2', w: 1024, h: 180 }) }));
+    sign.position.set(0, 3.05, -6.13); g.add(sign);
+    const circles = [], boxes = [];
+    // préau au toit en dents de scie (tuiles rouges, piliers sombres)
+    const pX0 = -9.6, pX1 = -4.4, pZ0 = -5.6, pZ1 = -3.2;
+    for (let x = pX0; x <= pX1 + 0.01; x += 1.3) { for (const z of [pZ0, pZ1]) { mesh(B(0.14, 2.6, 0.14), 0x2e2a2e, x, 1.3, z, g); circles.push([x, z, 0.12]); } }
+    for (let x = pX0; x < pX1 - 0.01; x += 1.3) {
+      const a = mesh(B(0.95, 0.08, pZ1 - pZ0 + 0.5), 0x8a3a2e, x + 0.42, 3.0, (pZ0 + pZ1) / 2, g); a.rotation.z = 0.75;
+      const b = mesh(B(0.55, 0.08, pZ1 - pZ0 + 0.5), 0x6e2e24, x + 1.05, 3.0, (pZ0 + pZ1) / 2, g); b.rotation.z = -1.05;
+    }
+    mesh(B(pX1 - pX0 + 0.3, 0.12, pZ1 - pZ0 + 0.4), 0x2e2a2e, (pX0 + pX1) / 2, 2.62, (pZ0 + pZ1) / 2, g);
+    // terrain de sport vert
+    mesh(new THREE.PlaneGeometry(5.5, 3.6), 0x4f9a5a, 6.4, 0.015, 2.8, g).rotation.x = -Math.PI / 2;
+    mesh(new THREE.RingGeometry(0.7, 0.76, 20), 0xf2f2f2, 6.4, 0.025, 2.8, g).rotation.x = -Math.PI / 2;
+    mesh(new THREE.PlaneGeometry(0.06, 3.6), 0xf2f2f2, 6.4, 0.025, 2.8, g).rotation.x = -Math.PI / 2;
+    for (const [x, z] of [[-8.2, 1.4], [8.6, -2.6]]) {
+      mesh(C(0.18, 0.24, 2.2, 6), 0x7a5a3a, x, 1.1, z, g);
+      mesh(new THREE.IcosahedronGeometry(1.4, 0), 0x5f9a4a, x, 3.0, z, g);
+      mesh(new THREE.IcosahedronGeometry(1.0, 0), 0x6fae55, x + 0.6, 3.5, z + 0.3, g);
+      circles.push([x, z, 0.35]);
+    }
+    for (const [x, z] of [[-7.2, 3.6], [1.8, 3.6]]) {
+      mesh(B(1.6, 0.08, 0.45), 0x8a5a3a, x, 0.48, z, g);
+      for (const s of [-1, 1]) mesh(B(0.06, 0.48, 0.4), 0x333333, x + s * 0.7, 0.24, z, g);
+      boxes.push([x - 0.8, x + 0.8, z - 0.25, z + 0.25]);
+    }
+    for (let i = 0; i < 5; i++) mesh(new THREE.TorusGeometry(0.3, 0.03, 4, 10, Math.PI), 0x666666, 6.5 + i * 0.5, 0, -4.8, g).rotation.y = Math.PI / 2;
+    boxes.push([6.2, 8.8, -5.1, -4.5]);
+    // autres élèves
+    for (const [x, z, top] of [[-1.6, -4.3, 0x4a5a8a], [-0.9, -4.6, 0xd9a03a], [-8.3, -4.4, 0x7a3a5a], [-7.6, -4.7, 0x3a7a5a], [7.6, -1.0, 0x5a5a5a], [8.2, -0.5, 0xb04a4a], [5.2, 3.6, 0x2a6aa0], [-3.4, 4.1, 0x8a6aa0]]) {
+      extra(x, z, top, [0xf1c7a8, 0xd9a27e, 0x8d5a3b, 0xf6cfb3][Math.abs(Math.round(x * 3)) % 4], g); circles.push([x, z, 0.35]);
+    }
+    const kalen = place(makeKalen(), -6.4, -2.2, 0, g);
+    const zoe = place(makeZoe(), -5.7, -2.45, 0, g);
+    kalen.root.rotation.y = angleTo(kalen.root.position, zoe.root.position);
+    zoe.root.rotation.y = angleTo(zoe.root.position, kalen.root.position);
+    const enzo = place(makeCharacter({ skin: 0xf0c4a0, hair: 0xd8b66a, hairStyle: 'fringe', eyes: 0x3a5a7a, lips: 0xb5776a,
+      top: 0x3f6fb5, pants: 0xc9b48a, shoes: 0xffffff, shoulder: 0.27, waist: 0.25, sleeveLen: 0.6, scale: 1.04 }), 3.3, -2.3, 0, g);
+    sasha.root.position.set(2.3, 0, -2.7);
+    sasha.root.rotation.y = angleTo(sasha.root.position, enzo.root.position);
+    enzo.root.rotation.y = angleTo(enzo.root.position, sasha.root.position);
+    return {
+      g, start: [0, 4.2], startRot: Math.PI,
+      bounds: [-9.5, 9.5, -5.6, 4.8], boxes, circles,
+      npcs: { kalen, zoe, enzo }, exit: [0, -5.3], camOff: [0, 3.6, 5.8],
+    };
+  },
+
+  // ---------------- Bowling ----------------
+  bowling() {
+    const g = new THREE.Group();
+    setLights({ bg: 0x120b1e, near: 16, far: 40, sky: 0xb7a3ff, ground: 0x2a1a3a, hemi: 0.85, sun: 0xffffff, sunI: 0.55, sunPos: [0, 6, 4], fill: 0.65 });
+    mesh(B(14, 0.1, 22), 0x2b2347, 0, -0.05, -5, g);
+    seed = 9;
+    for (let i = 0; i < 40; i++) mesh(new THREE.CircleGeometry(0.08 + rnd() * 0.08, 5), basic([0x3dd5ff, 0xff3df2, 0xffd23d][i % 3]), -6 + rnd() * 12, 0.006, -0.8 + rnd() * 5.6, g).rotation.x = -Math.PI / 2;
+    wall(14, 4.5, 0x1d1630, 0, 2.25, -16, 0, g);
+    wall(22, 4.5, 0x231a3a, -7, 2.25, -5, Math.PI / 2, g);
+    wall(22, 4.5, 0x231a3a, 7, 2.25, -5, -Math.PI / 2, g);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.4), new THREE.MeshBasicMaterial({ map: textTexture([{ text: 'BOWLING', font: '900 200px Impact, "Arial Black", system-ui', color: '#ff5ad1', y: 0.55 }], { bg: '#1d1630', w: 1024, h: 205 }) }));
+    sign.position.set(0, 3.3, -15.95); g.add(sign);
+    for (const s of [-1, 1]) mesh(B(0.06, 0.06, 20), basic(s > 0 ? 0x3dd5ff : 0xff3df2), s * 6.95, 3.6, -5, g);
+    const lanes = [-3.3, -1.1, 1.1, 3.3];
+    const pinGeoA = C(0.045, 0.07, 0.32, 8), pinGeoB = S(0.045, 6, 5), pinBand = C(0.047, 0.047, 0.04, 8);
+    let myPins = [];
+    for (const x of lanes) {
+      mesh(B(1.5, 0.06, 15), 0xd9b27a, x, 0.03, -8.6, g);
+      for (const s of [-1, 1]) mesh(B(0.22, 0.05, 15), 0x18141f, x + s * 0.86, 0.025, -8.6, g);
+      mesh(B(1.5, 0.01, 0.05), 0xd8304a, x, 0.065, -1.1, g);
+      for (let i = -2; i <= 2; i++) mesh(new THREE.ConeGeometry(0.04, 0.15, 3), 0x7a4a2a, x + i * 0.22, 0.07, -4.5, g).rotation.x = -Math.PI / 2;
+      const pins = [];
+      for (let row = 0; row < 4; row++) for (let i = 0; i <= row; i++) {
+        const p = new THREE.Group(); p.position.set(x + (i - row / 2) * 0.3, 0.06, -12.6 - row * 0.26);
+        mesh(pinGeoA, 0xffffff, 0, 0.16, 0, p); mesh(pinGeoB, 0xffffff, 0, 0.36, 0, p); mesh(pinBand, 0xd8304a, 0, 0.29, 0, p);
+        g.add(p); pins.push(p);
+      }
+      if (x === 1.1) myPins = pins;
+      mesh(B(1.9, 1.2, 0.3), 0x15101f, x, 2.6, -15.3, g);
+    }
+    // retours de boules + écrans
+    for (const x of [-2.2, 2.2]) {
+      mesh(B(0.5, 0.6, 1.2), 0x3a2f55, x, 0.3, -0.3, g);
+      for (let i = 0; i < 3; i++) mesh(S(0.11, 8, 6), [0x3d6bd6, 0xe0457b, 0x39c07a][i], x, 0.68, -0.6 + i * 0.25, g);
+    }
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.6), new THREE.MeshBasicMaterial({ map: textTexture([{ text: 'PISTE 2', font: '800 120px system-ui', color: '#ffd23d', y: 0.5 }], { bg: '#0d0a16', w: 512, h: 220 }) }));
+    scr.position.set(1.1, 3.25, -0.6); g.add(scr);
+    mesh(C(0.03, 0.03, 0.8, 4), 0x555555, 1.1, 3.9, -0.6, g);
+    // canapés + bar
+    mesh(B(3.2, 0.45, 0.8), 0x6b3fa0, -1.2, 0.23, 3.4, g); mesh(B(3.2, 0.6, 0.2), 0x5a3290, -1.2, 0.6, 3.75, g);
+    mesh(B(1.6, 1.0, 3.2), 0x2c2440, 5.6, 0.5, 2.4, g); mesh(B(1.7, 0.06, 3.3), 0xd9b27a, 5.6, 1.03, 2.4, g);
+    for (let i = 0; i < 3; i++) mesh(C(0.08, 0.06, 0.2, 8), [0xffd23d, 0xe0457b, 0xffffff][i], 5.4, 1.16, 1.4 + i * 0.6, g);
+    const pl = new THREE.PointLight(0xc9a0ff, 3, 12, 1.4); pl.position.set(0, 3, 1); g.add(pl);
+    const ball = mesh(S(0.11, 10, 8), 0x3d6bd6, 0, -1, 0, g);
+    sasha.root.position.set(2.6, 0, 1.0);
+    const kalen = place(makeKalen(), -1.4, 1.1, 0, g);
+    const zoe = place(makeZoe(), -0.7, 1.35, 0, g);
+    kalen.root.rotation.y = angleTo(kalen.root.position, zoe.root.position);
+    zoe.root.rotation.y = angleTo(zoe.root.position, kalen.root.position);
+    sasha.root.rotation.y = -2.5;
+    return {
+      g, start: [-4.6, 3.6], startRot: Math.PI / 2 + 0.4,
+      bounds: [-6.4, 6.4, -0.85, 4.5],
+      boxes: [[-2.8, 0.4, 3.0, 3.85], [4.8, 6.4, 0.8, 4.0], [-2.45, -1.95, -0.9, 0.3], [1.95, 2.45, -0.9, 0.3]],
+      circles: [], npcs: { kalen, zoe }, exit: [-5.6, 4.0], camOff: [0, 3.4, 5.4],
+      ball, myPins,
+    };
+  },
+
+  // ---------------- Pont ----------------
+  bridge() {
+    const g = new THREE.Group();
+    setLights({ bg: 0xf79a6c, fog: 0xf5a37a, near: 14, far: 70, sky: 0xffc6a0, ground: 0x4a3a6a, hemi: 1.0, sun: 0xff9a5a, sunI: 1.1, sunPos: [-3, 2, -6] });
+    mesh(new THREE.PlaneGeometry(140, 140), 0x5a5f9e, 0, -1.2, 0, g).rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 16; i++) { const r = mesh(new THREE.PlaneGeometry(1.5 + (i % 4) * 0.6, 0.08), basic(0xffc78f, { transparent: true, opacity: 0.55 }), 4 + (i % 2 ? 0.3 : -0.4) * (i % 3), -1.19, -4 - i * 1.6, g); r.rotation.x = -Math.PI / 2; }
+    mesh(S(3.2, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffe08a, fog: false }), 4, 2.6, -40, g);
+    seed = 5;
+    for (let i = 0; i < 26; i++) { const w = 1 + rnd() * 2.5, h = 2 + rnd() * 7; mesh(B(w, h, 1.5), 0x4b3560, -26 + i * 2.1, -1.2 + h / 2, -30 - rnd() * 4, g); }
+    mesh(B(30, 0.2, 2.6), 0x8a6a55, 0, -0.1, 0.2, g);
+    for (let i = -14; i <= 14; i++) mesh(B(0.04, 0.01, 2.6), 0x6e5242, i, 0.005, 0.2, g);
+    mesh(B(30, 0.18, 0.12), 0x3e2e3a, 0, 0.09, 1.45, g); // bordure basse côté caméra
+    for (const z of [-1.05]) {
+      mesh(B(30, 0.06, 0.08), 0x3e2e3a, 0, 1.0, z, g);
+      mesh(B(30, 0.04, 0.05), 0x3e2e3a, 0, 0.55, z, g);
+      for (let i = -14; i <= 14; i++) mesh(B(0.06, 1.0, 0.06), 0x3e2e3a, i, 0.5, z, g);
+    }
+    for (const x of [-0.5, 6.5]) mesh(C(0.05, 0.06, 2.8, 6), 0x2c2430, x, 1.4, -1.05, g);
+    for (let i = 0; i <= 20; i++) {
+      const u = i / 20, x = -0.5 + 7 * u, y = 2.75 - Math.sin(u * Math.PI) * 0.55;
+      mesh(S(0.04, 4, 3), basic([0xfff1b0, 0xffb3c7][i % 2]), x, y, -1.05, g);
+    }
+    const kalen = place(makeKalen(), -4.0, -0.45, Math.PI / 2, g);
+    const zoe = place(makeZoe(), -3.4, -0.5, Math.PI / 2 - 0.3, g);
+    sasha.root.position.set(4, 0, -0.55); sasha.root.rotation.y = Math.PI;
+    return {
+      g, start: [-11, 0.4], startRot: Math.PI / 2,
+      bounds: [-13, 13, -0.75, 1.15], boxes: [], circles: [],
+      npcs: { kalen, zoe }, exit: null, camOff: [0, 2.6, 4.6],
+    };
+  },
+};
+
+let env = null;
+const speakers = { leo, sasha, moha: null, serv: null, kalen: null, zoe: null, enzo: null };
+function loadEnv(name) {
+  if (env) scene.remove(env.g);
+  if (sasha.prop) { sasha.prop.parent && sasha.prop.parent.remove(sasha.prop); sasha.prop = null; }
+  sasha.armBase = [0, 0]; leo.armBase = [0, 0]; sasha.walk = leo.walk = 0;
+  env = ENVS[name]();
+  scene.add(env.g);
+  leo.root.position.set(env.start[0], 0, env.start[1]);
+  leo.root.rotation.y = env.startRot;
+  exitRing.visible = false;
+  if (env.exit) exitRing.position.set(env.exit[0], 0.02, env.exit[1]);
+  env.g.add(exitRing);
+  for (const k of ['moha', 'serv', 'kalen', 'zoe', 'enzo']) speakers[k] = env.npcs[k] || null;
+  const [ox, oy, oz] = env.camOff;
+  camera.position.set(leo.root.position.x + ox, oy + 1, leo.root.position.z + oz + 1);
+  curLook.set(leo.root.position.x, 1.1, leo.root.position.z);
+}
+
+const exitRing = new THREE.Group();
+{
+  const r = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24), basic(0xff6f9b, { transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+  r.rotation.x = -Math.PI / 2; exitRing.add(r);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2, 20, 1, true), basic(0xff6f9b, { transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+  col.position.y = 1; exitRing.add(col);
+}
+
+function dropIce() {
+  const ice = sasha.prop; if (!ice) return;
+  env.g.attach(ice);
+  sasha.prop = null; sasha.armBase[1] = 0;
+  let vy = 0;
+  tween(dt => {
+    vy -= 9 * dt; ice.position.y += vy * dt; ice.rotation.z += dt * 6;
+    if (ice.position.y < 0.06) { ice.position.y = 0.04; ice.scale.set(1.3, 0.35, 1.3); ice.rotation.set(0, 0, 0); sfx.splat(); return false; }
+    return true;
+  });
+}
+
+// Fait marcher un PNJ jusqu'à un point
+function walkNpc(c, x, z, speed = 1.6) {
+  return new Promise(res => {
+    tween(dt => {
+      const p = c.root.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.05) { c.walk = 0; res(); return false; }
+      const step = Math.min(d, speed * dt);
+      p.x += dx / d * step; p.z += dz / d * step;
+      turnTo(c.root, Math.atan2(dx, dz), 0.2);
+      c.walk = Math.min(1, c.walk + dt * 6); c.stride += dt * speed * 3.4;
+      return true;
+    });
+  });
+}
+
+// =====================================================================
+// Déplacement du joueur
+// =====================================================================
+const keys = {};
+let mode = 'menu'; // menu | cut | explore | talk
+const angleTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
+function turnTo(obj, target, k) { let d = target - obj.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); obj.rotation.y += d * k; }
+
+function collide(p, r = 0.3) {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const [cx, cz, cr] of env.circles) {
+      const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz), m = cr + r;
+      if (d < m) { if (d < 1e-4) { p.x += m; continue; } p.x = cx + dx / d * m; p.z = cz + dz / d * m; }
+    }
+    for (const [a, b, c, d] of env.boxes) {
+      if (p.x > a - r && p.x < b + r && p.z > c - r && p.z < d + r) {
+        const pen = [p.x - (a - r), (b + r) - p.x, p.z - (c - r), (d + r) - p.z];
+        const i = pen.indexOf(Math.min(...pen));
+        if (i === 0) p.x = a - r; else if (i === 1) p.x = b + r; else if (i === 2) p.z = c - r; else p.z = d + r;
+      }
+    }
+    for (const o of [sasha, ...Object.values(env.npcs)]) {
+      if (o.root.position.y > 0.5) continue;
+      const q = o.root.position, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+      if (d < 0.6 && d > 1e-4) { p.x = q.x + dx / d * 0.6; p.z = q.z + dz / d * 0.6; }
+    }
+    const [x0, x1, z0, z1] = env.bounds;
+    p.x = Math.max(x0, Math.min(x1, p.x)); p.z = Math.max(z0, Math.min(z1, p.z));
+  }
+}
+
+const vel = new THREE.Vector2();
+function updatePlayer(dt) {
+  let ix = 0, iz = 0;
+  if (keys.KeyW || keys.KeyZ || keys.ArrowUp) iz -= 1;
+  if (keys.KeyS || keys.ArrowDown) iz += 1;
+  if (keys.KeyA || keys.KeyQ || keys.ArrowLeft) ix -= 1;
+  if (keys.KeyD || keys.ArrowRight) ix += 1;
+  const len = Math.hypot(ix, iz), moving = len > 0;
+  const sp = keys.ShiftLeft || keys.ShiftRight ? 4.2 : 2.6;
+  if (moving) { ix /= len; iz /= len; }
+  // vitesse lissée : démarrage et arrêt nets mais sans à-coups
+  const a = 1 - Math.exp(-dt * 16);
+  vel.x += (ix * sp - vel.x) * a; vel.y += (iz * sp - vel.y) * a;
+  const p = leo.root.position;
+  const dist = Math.hypot(vel.x, vel.y) * dt;
+  if (dist > 1e-4) {
+    // petits pas + collision à chaque pas : Leo glisse le long des obstacles au lieu de s'y coincer
+    const n = Math.max(1, Math.ceil(dist / 0.06));
+    const before = p.clone();
+    for (let i = 0; i < n; i++) { p.x += vel.x * dt / n; p.z += vel.y * dt / n; collide(p); }
+    // si un obstacle bloque, on garde seulement la vitesse réellement parcourue
+    const moved = Math.hypot(p.x - before.x, p.z - before.z);
+    if (moved < dist * 0.2) { vel.multiplyScalar(0.5); }
+    const sb = leo.stride;
+    leo.stride += moved * 3.4 / 1.0 * 1.3;
+    if (Math.floor(leo.stride / Math.PI) !== Math.floor(sb / Math.PI)) sfx.step();
+  }
+  if (moving) turnTo(leo.root, Math.atan2(ix, iz), 1 - Math.exp(-dt * 16));
+  const speedNow = Math.hypot(vel.x, vel.y) / 2.6;
+  leo.walk += (Math.min(1, speedNow) - leo.walk) * Math.min(1, dt * 12);
+}
+
+// =====================================================================
+// Interactions
+// =====================================================================
+let interactables = [];
+let current = null;
+const promptEl = document.getElementById('prompt');
+function nearestInteract() {
+  const p = leo.root.position;
+  let best = null, bd = Infinity;
+  for (const it of interactables) {
+    if (it.cond && !it.cond()) continue;
+    const q = it.pos();
+    const d = Math.hypot(p.x - q.x, p.z - q.z);
+    if (d < it.r && d < bd) { bd = d; best = it; }
+  }
+  return best;
+}
+function showPrompt(it) {
+  if (it === current) return;
+  current = it;
+  if (it) { promptEl.innerHTML = `<kbd>E</kbd>${it.label}`; promptEl.style.display = 'block'; }
+  else promptEl.style.display = 'none';
+}
+let busy = false;
+async function interact() {
+  if (mode !== 'explore' || !current || busy) return;
+  busy = true;
+  const it = current; showPrompt(null); sfx.pop();
+  mode = 'talk';
+  if (it.npc) await approach(it.npc, it.dist ?? 1.3, it.turnNpc !== false);
+  convo = it.npc || null;
+  try { await it.run(); } finally {
+    if (it.once) interactables = interactables.filter(x => x !== it);
+    hideTalk();
+    convo = null; focus = null; busy = false;
+    if (mode === 'talk') mode = 'explore';
+  }
+}
+promptEl.addEventListener('click', interact);
+
+function approach(npc, dist, turnNpc) {
+  return new Promise(res => {
+    const from = leo.root.position.clone(), np = npc.root.position;
+    const dir = new THREE.Vector3(from.x - np.x, 0, from.z - np.z);
+    if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
+    dir.normalize();
+    const to = new THREE.Vector3(np.x + dir.x * dist, 0, np.z + dir.z * dist);
+    // si le point tombe dans un obstacle, Leo reste où il est
+    // le trajet ne doit pas traverser un obstacle (table, banc…) : sinon Leo reste où il est
+    for (let i = 1; i <= 8; i++) {
+      const s = from.clone().lerp(to, i / 8), q = s.clone(); collide(q);
+      if (q.distanceTo(s) > 0.05) { to.copy(from); break; }
+    }
+    vel.set(0, 0);
+    let t = 0;
+    tween(dt => {
+      t = Math.min(1, t + dt / 0.45);
+      leo.root.position.lerpVectors(from, to, t);
+      leo.walk = (1 - t) * (to.distanceTo(from) > 0.1 ? 1 : 0); leo.stride += dt * 9;
+      turnTo(leo.root, angleTo(leo.root.position, np), 0.25);
+      if (turnNpc) turnTo(npc.root, angleTo(np, leo.root.position), 0.2);
+      if (t >= 1) { res(); return false; }
+      return true;
+    });
+  });
+}
+
+let exitResolve = null;
+function openExit(label, objective, onExit) {
+  setObjective(objective);
+  if (!env.exit) return;
+  exitRing.visible = true;
+  interactables.push({ pos: () => exitRing.position, r: 1.3, label, run: async () => { exitRing.visible = false; mode = 'cut'; if (onExit) onExit(); exitResolve && exitResolve(); } });
+}
+
+// ----- Bowling : mini-jeu de timing + boule + quilles -----
+let camOverride = null;
+function bowlMini() {
+  return new Promise(res => {
+    const el = document.getElementById('mini'), cur = el.querySelector('.cur');
+    el.classList.remove('hidden');
+    const t0 = performance.now();
+    const pos = () => (Math.sin((performance.now() - t0) / 1000 * 3.4 - Math.PI / 2) + 1) / 2;
+    let raf;
+    const draw = () => { cur.style.left = (pos() * 100) + '%'; raf = requestAnimationFrame(draw); };
+    draw();
+    advance = () => {
+      if (performance.now() - t0 < 300) return;
+      cancelAnimationFrame(raf); advance = null;
+      const q = 1 - Math.abs(pos() - 0.5) * 2;
+      cur.style.left = (pos() * 100) + '%';
+      setTimeout(() => el.classList.add('hidden'), 400);
+      res(q);
+    };
+  });
+}
+function rollBall(q) {
+  return new Promise(res => {
+    const b = env.ball, x0 = 1.1;
+    const pins = q >= 0.88 ? 10 : q >= 0.55 ? 7 : 0;
+    const drift = pins ? (Math.random() - 0.5) * 0.25 * (1 - q) : (Math.random() < 0.5 ? -1 : 1) * 0.8;
+    b.position.set(x0, 0.12, -1.0);
+    sfx.roll();
+    camOverride = { pos: new THREE.Vector3(1.1, 1.5, 1.6), look: new THREE.Vector3(1.1, 0.2, -12.5) };
+    let t = 0;
+    tween(dt => {
+      t += dt / 1.7; const k = Math.min(1, t);
+      b.position.z = -1.0 - k * 11.9; b.position.x = x0 + drift * k * k; b.rotation.x -= dt * 14;
+      if (drift && Math.abs(b.position.x - x0) > 0.75) b.position.y = 0.06;
+      if (k >= 1) {
+        if (pins) sfx.crash(pins); else sfx.gutter();
+        const order = [...env.myPins].sort(() => Math.random() - 0.5).slice(0, pins);
+        order.forEach(p => { const rz = (Math.random() - 0.5) * 2, dx = (Math.random() - 0.5) * 0.6; let u = 0;
+          tween(d => { u = Math.min(1, u + d * 2.5); p.rotation.x = -1.45 * u; p.rotation.z = rz * u; p.position.x += dx * d; p.position.z -= d * 0.6; return u < 1; }); });
+        setTimeout(() => { camOverride = null; res(pins); }, 1300);
+        return false;
+      }
+      return true;
+    });
+  });
+}
+
+// =====================================================================
+// Interface & dialogues (bulles)
+// =====================================================================
+const $ = id => document.getElementById(id);
+const bubble = $('bubble'), nameEl = $('name'), textEl = $('text'), narrEl = $('narr'), narrText = $('narrText'), choicesEl = $('choices');
+let affinity = 30;
+function setAff(v) { affinity = Math.max(0, Math.min(100, v)); $('fill').style.width = affinity + '%'; }
+function setObjective(t) { $('objText').textContent = t; $('obj').classList.toggle('on', !!t); }
+let flags = {};
+let invCount = 0;
+function renderInv() { const items = [flags.cake && '🍰 Part de gâteau', flags.flower && '🌸 Fleur', flags.glow && '✨ Bracelets lumineux'].filter(Boolean);
+  if (items.length > invCount) sfx.item(); invCount = items.length;
+  $('inv').innerHTML = items.map(s => `<span>${s}</span>`).join(''); }
+
+const NAMES = { leo: 'Leo', sasha: 'Sasha', moha: 'Moha MMZ', serv: 'Serveuse', kalen: 'Kalen', zoe: 'Zoé', enzo: 'Enzo', narr: '' };
+let focus = null, convo = null, bubbleChar = null;
+let advance = null;
+function onAdvance() { if (advance) advance(); }
+document.addEventListener('click', e => {
+  if (e.target.closest('#choices') || e.target.closest('.btn') || e.target.closest('#prompt')) return;
+  onAdvance();
+});
+addEventListener('keydown', e => {
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter') onAdvance();
+  if (e.code === 'KeyE') { if (advance) onAdvance(); else interact(); }
+  if (e.code === 'KeyM') toggleMute();
+  if (e.key === '-' || e.code === 'NumpadSubtract') setVolume(-0.05);
+  if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') setVolume(0.05);
+  if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { const b = choicesEl.querySelectorAll('button')[+e.code.slice(-1) - 1]; if (b) b.click(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+function hideTalk() {
+  bubble.classList.add('hidden'); narrEl.classList.add('hidden'); bubbleChar = null; advance = null;
+  for (const s of Object.values(speakers)) if (s) s.talking = false;
+}
+function say(who, text) {
+  return new Promise(resolve => {
+    const ch = speakers[who] || null;
+    const isN = who === 'narr' || !ch;
+    focus = ch;
+    for (const s of Object.values(speakers)) if (s) s.talking = false;
+    bubble.classList.toggle('hidden', isN);
+    narrEl.classList.toggle('hidden', !isN);
+    bubbleChar = isN ? null : ch;
+    const el = isN ? narrText : textEl;
+    if (!isN) { nameEl.textContent = NAMES[who]; nameEl.className = who; }
+    if (ch) ch.talking = true;
+    let i = 0, done = false;
+    const draw = () => { el.innerHTML = esc(text.slice(0, i)) + `<span class="ghost">${esc(text.slice(i))}</span>`; };
+    draw(); placeBubble();
+    const timer = setInterval(() => { i += 1; draw(); if (i % 3 === 0 && text[i - 1] !== ' ') sfx.blip(who); if (i >= text.length) finish(); }, 22);
+    function finish() { clearInterval(timer); i = text.length; draw(); done = true; if (ch) ch.talking = false; }
+    // petite pause pour éviter de sauter une réplique par un double appui
+    const t0 = performance.now();
+    advance = () => {
+      if (performance.now() - t0 < 120) return;
+      if (!done) { finish(); return; }
+      advance = null; resolve();
+    };
+  });
+}
+function choose(options) {
+  return new Promise(resolve => {
+    hideTalk();
+    focus = leo;
+    choicesEl.innerHTML = '<div class="who">Leo répond…</div>';
+    options = options.slice().sort(() => Math.random() - 0.5);
+    options.forEach((o, i) => {
+      const b = document.createElement('button');
+      b.innerHTML = `<span class="k">${i + 1}.</span>`;
+      b.appendChild(document.createTextNode(o.t));
+      b.onclick = ev => { ev.stopPropagation(); sfx.click(); choicesEl.innerHTML = ''; resolve(o); };
+      choicesEl.appendChild(b);
+    });
+  });
+}
+function react(d) {
+  if (!d) return;
+  setAff(affinity + d);
+  if (d > 0) (d >= 8 ? sfx.great : sfx.good)(); else sfx.bad();
+  popText(sasha, (d > 0 ? '+' : '') + d + ' ❤', d > 0);
+  if (d > 0) { emote(sasha, d >= 10 ? 'happy' : 'shy'); hearts(sasha, d >= 10 ? 3 : 1); }
+  else emote(sasha, 'annoyed');
+}
+async function ask(options) {
+  const o = await choose(options.filter(x => !x.cond || x.cond()));
+  await say('leo', o.t);
+  react(o.d);
+  if (o.fx) o.fx();
+  if (o.r) await say('sasha', o.r);
+  if (o.r2) await say('sasha', o.r2);
+  return o;
+}
+
+const bp = new THREE.Vector3();
+function placeBubble() {
+  if (!bubbleChar) return;
+  bubbleChar.head.getWorldPosition(bp); bp.y += 0.42; bp.project(camera);
+  const w = bubble.offsetWidth, h = bubble.offsetHeight;
+  let x = (bp.x + 1) / 2 * innerWidth, y = (1 - bp.y) / 2 * innerHeight;
+  if (bp.z > 1) { x = innerWidth / 2; y = innerHeight - 30; }
+  const cx = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, x));
+  const cy = Math.max(h + 70, Math.min(innerHeight - 30, y));
+  bubble.style.left = cx + 'px'; bubble.style.top = cy + 'px';
+  bubble.style.setProperty('--tail', Math.max(24, Math.min(w - 24, w / 2 + (x - cx))) + 'px');
+}
+
+// =====================================================================
+// Transitions
+// =====================================================================
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function fadeOut() { $('fade').classList.remove('hidden'); await wait(650); }
+async function fadeIn() { $('fade').classList.add('hidden'); await wait(400); }
+async function titleCard(title, sub) {
+  $('card').firstElementChild.innerHTML = `${title}<small>${sub}</small>`;
+  $('card').classList.remove('hidden'); await wait(1900); $('card').classList.add('hidden'); await wait(400);
+}
+async function chapter(envName, title, sub, intro, setup) {
+  mode = 'cut'; showPrompt(null); setObjective(''); hideTalk();
+  sfx.whoosh();
+  await fadeOut();
+  interactables = [];
+  loadEnv(envName); curEnv = envName;
+  if (!music.el && !music.timer) bgmStart(envName);
+  await fadeIn();
+  await titleCard(title, sub);
+  for (const [who, line] of intro) await say(who, line);
+  hideTalk();
+  await setup();
+  mode = 'explore';
+  $('help').style.display = 'block';
+  await new Promise(r => { exitResolve = r; });
+}
+// PNJ qui donnent des conseils (répétables)
+function helper(key, label, run) {
+  interactables.push({ pos: () => speakers[key].root.position, r: 1.9, label, npc: speakers[key], run });
+}
+
+// =====================================================================
+// Histoire
+// =====================================================================
+let wasPushy = false;
+// Difficulté : on part de 20. Il faut ≥ 90 pour un « oui », ≥ 65 pour un « peut-être ».
+// Les meilleures réponses « normales » rapportent peu (+3 à +5) ; les conseils de Kalen et Zoé
+// et les petites attentions trouvées en explorant (+8 / +10) font la différence.
+const YES = 90, MAYBE = 65;
+
+async function story() {
+  stopMusic();
+  setAff(20); wasPushy = false; flags = {}; renderInv();
+  $('hud').classList.add('on');
+
+  // ---------- Chapitre 1 : En Toute Simplicithé ----------
+  await chapter('tea', 'Chapitre 1', 'Samedi — En Toute Simplicithé, Tarare', [
+    ['narr', `Leo, Sasha, Kalen et Zoé ont 17 ans et sont en terminale. Kalen (le meilleur pote de Leo) et Zoé (la meilleure amie de Sasha) sont ensemble depuis un an.`],
+    ['narr', `Ce samedi, ils ont tout organisé : rendez-vous au salon de thé « En Toute Simplicithé ». Kalen est installé au fond, Zoé tient compagnie à Sasha près de la fenêtre.`],
+  ], async () => {
+    setObjective('Va voir Kalen au fond de la salle, puis parle à Sasha.');
+    helper('kalen', 'Parler à Kalen', async () => {
+      if (!flags.metKalen) {
+        flags.metKalen = true;
+        await say('kalen', `Frérot, t'es là ! Bon, écoute-moi bien.`);
+        await say('kalen', `Règle numéro un : les petites attentions. Passe au comptoir et prends-lui un truc.`);
+        await say('kalen', `Règle numéro deux : Zoé sait tout sur Sasha. Va lui parler, discretos.`);
+        await say('leo', `Et toi, t'es là pour quoi ?`);
+        await say('kalen', `Soutien moral. Et je mange des scones.`);
+      } else await say('kalen', `Comptoir, Zoé, Sasha. Dans cet ordre. Allez, go.`);
+    });
+    helper('zoe', 'Parler à Zoé', async () => {
+      if (!flags.zoeLeft) {
+        await say('zoe', `Leo ! Chut, viens par là.`);
+        await say('zoe', `Petit conseil : elle adore le rooibos vanille. Tu ne l'as pas entendu de moi.`);
+        flags.tipTea = true;
+        await say('zoe', `Bon, je vous laisse, Kalen m'attend. Ne fais pas n'importe quoi.`);
+        flags.zoeLeft = true;
+        walkNpc(speakers.zoe, -1.55, 2.05).then(() => turnTo(speakers.zoe.root, -Math.PI / 2, 1));
+      } else await say('zoe', `Rooibos vanille. Et souris, t'as l'air d'aller passer le bac.`);
+    });
+    interactables.push({
+      pos: () => speakers.serv.root.position, r: 2.5, label: 'Parler à la serveuse', npc: speakers.serv, dist: 1.5, once: true,
+      run: async () => {
+        await say('serv', `Bonjour ! Qu'est-ce qui vous ferait plaisir ?`);
+        const o = await choose([
+          { t: `Une part de gâteau à la fraise, pour la fille près de la fenêtre.`, cake: true },
+          { t: `Euh… je regarde juste. Merci !` },
+        ]);
+        await say('leo', o.t);
+        if (o.cake) { flags.cake = true; renderInv(); await say('serv', `Excellent choix. Elle a de la chance ! Tenez.`); }
+        else await say('serv', `Pas de souci, prenez votre temps.`);
+      },
+    });
+    interactables.push({
+      pos: () => sasha.root.position, r: 2.1, label: 'Parler à Sasha', npc: sasha, once: true,
+      run: async () => {
+        if (!flags.zoeLeft) {
+          await say('zoe', `Oh, Leo ! Quelle surprise… Bon, moi je file rejoindre Kalen. Amusez-vous bien !`);
+          flags.zoeLeft = true;
+          walkNpc(speakers.zoe, -1.55, 2.05).then(() => turnTo(speakers.zoe.root, -Math.PI / 2, 1));
+        }
+        await say('sasha', `Leo ! T'as trouvé facilement ?`);
+        if (flags.cake) {
+          await say('leo', `Ouais. Et… tiens. Je t'ai pris une part de gâteau à la fraise.`);
+          react(8); flags.cake = false; renderInv();
+          await say('sasha', `Attends, c'est pour moi ? Trop gentil !`);
+        }
+        await ask([
+          { t: `J'ai fait trois fois le tour de Tarare, mais ouais.`, d: 3, r: `Mdr Tarare c'est trois rues, comment t'as fait ?` },
+          { t: `Facile. J'avais trop hâte de te voir.`, d: 2, r: `Oh… euh… ok. Direct, toi.` },
+          { t: `Ouais, mais t'aurais pu choisir un endroit moins… mignon.`, d: -8, r: `Moi je l'adore, ce salon de thé.` },
+        ]);
+        await say('sasha', `Tu prends quoi comme thé ?`);
+        await ask([
+          { t: `Un rooibos vanille. Il paraît que c'est ton préféré.`, d: 10, cond: () => flags.tipTea, r: `Comment tu sais ça ?!`, r2: `…Zoé. Évidemment. Bon, c'est mignon quand même.` },
+          { t: `Je sais pas du tout. Tu me conseilles ?`, d: 3, r: `Rooibos vanille. Fais-moi confiance.` },
+          { t: `Le même que toi.`, d: 0, r: `Copieur.` },
+          { t: `Un Coca. Le thé c'est de l'eau chaude avec des feuilles.`, d: -8, r: `…T'es au courant qu'on est dans un SALON DE THÉ ?` },
+        ]);
+        await say('sasha', `Au fait… t'as vu ma story ?`);
+        await ask([
+          { t: `J'ai liké. Puis j'ai enlevé le like. Puis je l'ai remis.`, d: 3, r: `Mdrr c'était toi les trois notifs ?!` },
+          { t: `Ouais. T'étais trop belle dessus.`, d: 1, r: `…Merci.` },
+          { t: `Non, je regarde pas les stories, c'est pour les gamins.`, d: -8, r: `Ah. Ok. Super.` },
+        ]);
+        await say('narr', `Ils parlent pendant une heure. Au fond, Kalen lève discrètement le pouce.`);
+        emote(speakers.kalen, 'happy');
+        await say('sasha', `Bon, je dois y aller. On se voit lundi au lycée !`);
+        openExit('Sortir du salon de thé', 'Sors du salon de thé (porte à droite).');
+      },
+    });
+  });
+
+  // ---------- Chapitre 2 : Le lycée ----------
+  await chapter('school', 'Chapitre 2', 'Lundi — Lycée Notre-Dame de Bel Air', [
+    ['narr', `Lundi matin, dans la cour. Une photo de Leo et Sasha au salon de thé tourne déjà sur les stories. (Merci Zoé.)`],
+    ['narr', `Et Enzo, de la classe d'à côté, est en train de parler à Sasha…`],
+  ], async () => {
+    setObjective('Va voir Kalen et Zoé sous le préau, puis rejoins Sasha.');
+    helper('kalen', 'Parler à Kalen', async () => {
+      await say('kalen', `Frérot. J'ai vu Enzo. C'est du vent, t'inquiète.`);
+      await say('kalen', `Surtout : PAS de crise de jalousie. Tu restes cool, tu restes toi.`);
+      flags.tipCool = true;
+    });
+    helper('zoe', 'Parler à Zoé', async () => {
+      await say('zoe', `Oui, c'est moi qui ai posté la photo. Désolée. …Enfin, pas vraiment.`);
+      await say('zoe', `Info utile : elle a un contrôle de maths cet aprem et elle stresse à mort.`);
+      flags.tipMaths = true;
+    });
+    interactables.push({
+      pos: () => sasha.root.position, r: 2.2, label: 'Rejoindre Sasha', npc: sasha, once: true,
+      run: async () => {
+        const enzo = speakers.enzo;
+        await say('enzo', `Bon, à plus Sasha. Réfléchis pour ma soirée de samedi, hein.`);
+        walkNpc(enzo, 9.2, 3.4, 1.4);
+        await wait(300);
+        await say('sasha', `Oh… salut Leo.`);
+        await ask([
+          { t: `Salut ! Il a l'air sympa, Enzo.`, d: 8, cond: () => flags.tipCool, r: `Ouais… il m'a invitée à une soirée.`, r2: `Mais bon, j'ai pas trop envie.` },
+          { t: `C'était qui, lui ?`, d: 0, r: `Enzo. Il est dans la classe d'à côté.` },
+          { t: `Il te voulait quoi, Enzo ?! Il te lâche jamais, lui.`, d: -10, fx: () => { flags.jealous = true; }, r: `Euh… calme-toi. On parlait, c'est tout.` },
+          { t: `*fait semblant de ne pas l'avoir vu*`, d: -3, r: `…Tu boudes ou quoi ?` },
+        ]);
+        await say('sasha', `T'as vu ? Tout le monde me demande si on est ensemble, à cause de la photo.`);
+        await ask([
+          { t: `Mdr laisse-les parler.`, d: 3, r: `Ouais. T'as raison.` },
+          { t: `Et tu leur réponds quoi ?`, d: 2, r: `…Que je sais pas.` },
+          { t: `Dis-leur que oui, ça ira plus vite.`, d: -6, r: `Euh. Non ?` },
+        ]);
+        await say('sasha', `Bon, faut que j'aille réviser, j'ai…`);
+        await ask([
+          { t: `…ton contrôle de maths, je sais. Tu vas gérer, t'as bossé tout le week-end.`, d: 10, cond: () => flags.tipMaths, r: `Comment tu… Zoé. Évidemment.`, r2: `Merci. Ça me rassure, vraiment.` },
+          { t: `Bon courage pour tes révisions !`, d: 2, r: `Merci.` },
+          { t: `Réviser ? Le bac c'est dans des mois.`, d: -5, r: `Certains ont envie de l'avoir, Leo.` },
+        ]);
+        await say('leo', `Mercredi aprem, bowling avec Kalen et Zoé, ça te dit ?`);
+        emote(sasha, 'happy');
+        await say('sasha', `Carrément ! Mais je te préviens, je suis nulle.`);
+        await say('narr', `La sonnerie retentit.`);
+        openExit('Aller en cours', 'Rentre dans le lycée (porte vitrée au fond).');
+      },
+    });
+  });
+
+  // ---------- Chapitre 3 : Bowling ----------
+  await chapter('bowling', 'Chapitre 3', 'Mercredi — Le bowling', [
+    ['narr', `Mercredi après-midi. Double rendez-vous au bowling : Leo et Sasha, Kalen et Zoé.`],
+  ], async () => {
+    setObjective('Parle à Sasha (au bord de la piste 2).');
+    helper('kalen', 'Parler à Kalen', async () => {
+      await say('kalen', `Le bowling c'est simple : tu vises le milieu.`);
+      await say('kalen', `Et si tu rates, tu rigoles de toi. Personne n'aime les mauvais perdants.`);
+      flags.tipLaugh = true;
+      await say('zoe', `Il a fait trois strikes en 2023. Il en parle encore.`);
+      await say('kalen', `C'était légendaire.`);
+    });
+    helper('zoe', 'Parler à Zoé', async () => {
+      await say('zoe', `Psst. Elle m'a dit qu'elle te trouvait drôle. Ne gâche pas tout, ok ?`);
+    });
+    interactables.push({
+      pos: () => sasha.root.position, r: 2.1, label: 'Parler à Sasha', npc: sasha, once: true,
+      run: async () => {
+        await say('sasha', `Je te préviens, je suis vraiment nulle au bowling.`);
+        await ask([
+          { t: `Moi aussi. On sera nuls ensemble.`, d: 3, r: `Deal.` },
+          { t: `T'inquiète, je vais t'apprendre.`, d: 1, r: `Ok, monsieur le pro.` },
+          { t: `Je sais. Je t'ai vue jouer en 4e.`, d: -6, r: `…Merci, Leo.` },
+        ]);
+        await say('sasha', `Allez, à toi de lancer en premier ! Montre-moi ce que tu vaux.`);
+        flags.bowlReady = true;
+        setObjective('Lance ta boule : va au bord de la piste 2 (devant l\'écran « PISTE 2 »).');
+      },
+    });
+    interactables.push({
+      pos: () => new THREE.Vector3(1.1, 0, -0.6), r: 1.3, label: 'Lancer la boule', once: true, cond: () => flags.bowlReady,
+      run: async () => {
+        leo.root.position.set(1.1, 0, -0.55); leo.root.rotation.y = Math.PI; vel.set(0, 0);
+        const q = await bowlMini();
+        const pins = await rollBall(q);
+        if (pins === 10) {
+          await say('narr', `STRIKE !`);
+          react(3); emote(speakers.kalen, 'happy'); emote(speakers.zoe, 'happy');
+          await say('kalen', `LÉGENDAIRE ! Presque autant que moi en 2023 !`);
+          await say('sasha', `Attends, t'avais dit que t'étais nul !`);
+        } else if (pins > 0) {
+          await say('narr', `${pins} quilles. Pas mal.`);
+          await say('sasha', `Pas mal du tout !`);
+        } else {
+          await say('narr', `Gouttière. La boule n'a touché aucune quille.`);
+          await ask([
+            { t: `C'était voulu. C'est une technique avancée.`, d: flags.tipLaugh ? 6 : 3, r: `Mdrr c'était magnifique.` },
+            { t: `Elle est pétée, cette boule.`, d: -5, r: `Bien sûr. La boule.` },
+          ]);
+        }
+        await say('narr', `Les quatre jouent jusqu'au soir. Sasha finit avec 41 points, et elle est très fière.`);
+        await say('sasha', `Kalen et Zoé sont trop mignons ensemble, non ?`);
+        await ask([
+          { t: `Ouais. J'aimerais bien avoir ce qu'ils ont.`, d: 4, fx: () => emote(sasha, 'shy'), r: `…Moi aussi.` },
+          { t: `Ils sont un peu gênants, mdr.`, d: 1, r: `Mdr un peu.` },
+          { t: `Bof. Le couple, à notre âge, ça sert à rien.`, d: -8, r: `Ah. Ok. Bon à savoir.` },
+        ]);
+        await say('sasha', `Jeudi après les cours, parc ? J'ai envie d'une glace.`);
+        openExit('Quitter le bowling', 'Sors par l\'entrée, en bas à gauche.');
+      },
+    });
+  });
+
+  // ---------- Chapitre 4 : Le parc ----------
+  await chapter('park', 'Chapitre 4', 'Jeudi — Le parc, après les cours', [
+    ['narr', `Jeudi, après les cours. Sasha attend Leo au parc, une glace à la main.`],
+    ['narr', `Derrière le banc, deux silhouettes très mal cachées : Kalen et Zoé.`],
+  ], async () => {
+    setObjective('Rejoins Sasha. (Kalen et Zoé ont sûrement des conseils…)');
+    helper('kalen', 'Parler à Kalen', async () => {
+      await say('kalen', `On n'est pas là. On est des buissons.`);
+      await say('kalen', `Conseil de pro : si un truc part en vrille, tu rattrapes le coup. Et tu filmes JAMAIS.`);
+    });
+    helper('zoe', 'Parler à Zoé', async () => {
+      await say('zoe', `Elle adore les fleurs. Il y a un massif là-bas, à gauche. Je dis ça, je dis rien.`);
+    });
+    interactables.push({
+      pos: () => new THREE.Vector3(-6.5, 0, -1.8), r: 1.7, label: 'Cueillir une fleur', once: true,
+      run: async () => {
+        flags.flower = true; renderInv();
+        await say('narr', `Leo cueille une petite fleur rose et la garde précieusement. Derrière le banc, Zoé applaudit sans bruit.`);
+        emote(speakers.zoe, 'happy');
+      },
+    });
+    interactables.push({
+      pos: () => new THREE.Vector3(1.85, 0, -2.3), r: 1.4, label: 'Lire le panneau du stand', once: true,
+      run: async () => { await say('narr', `« GLACES — Plus de fraise :( ». Bon. Leo repart les mains vides.`); },
+    });
+    interactables.push({
+      pos: () => sasha.root.position, r: 2.1, label: 'Parler à Sasha', npc: sasha, once: true,
+      run: async () => {
+        await say('sasha', `T'es en retard ! Ma glace a eu le temps de fondre à moitié.`);
+        await ask([
+          { t: `Désolé, vraiment. La prochaine fois, c'est moi qui t'attends.`, d: 3, r: `Ok, je retiens.` },
+          { t: `Pardon. Je voulais être sûr d'être beau pour toi.`, d: 1, r: `Mdr. Bon… ça marche à moitié.` },
+          { t: `T'avais qu'à pas venir en avance.`, d: -8, r: `…Wow.` },
+        ]);
+        await say('sasha', `Attends… c'est pas Kalen et Zoé derrière le banc, là ?`);
+        await ask([
+          { t: `Ouais… ils voulaient être sûrs que tout se passe bien.`, d: 3, r: `Ils sont trop mignons. Laisse-les.` },
+          { t: `Non. Ce sont des buissons. De très beaux buissons.`, d: 3, r: `Mdrr t'es pas croyable.` },
+          { t: `Aucune idée, je les connais pas.`, d: -5, r: `C'est ton meilleur pote, Leo.` },
+        ]);
+        await say('sasha', `Tu sais ce que j'aime vraiment, toi ?`);
+        await ask([
+          { t: `Dis-moi. J'ai vraiment envie de savoir.`, d: 3, r: `Les couchers de soleil… et les gens qui écoutent vraiment.` },
+          { t: `Les bijoux dorés, vu tous tes bracelets.`, d: 3, r: `T'as l'œil, toi.` },
+          { t: `Moi, évidemment.`, d: -6, r: `Pas si vite, le charmeur.` },
+        ]);
+        await say('narr', `Soudain, un chien fonce sur le chemin et bouscule Sasha…`);
+        emote(sasha, 'annoyed'); dropIce();
+        await wait(500);
+        await say('sasha', `NOOON. Ma glace…`);
+        await ask([
+          { t: `Viens, je t'en rachète une. Double boule.`, d: 4, r: `T'es sérieux ? Trop gentil.` },
+          { t: `RIP la glace. Une minute de silence.`, d: 3, r: `…Mdr. Une minute de silence.` },
+          { t: `*sort son téléphone et filme en rigolant*`, d: -10, r: `Leo. Range ça. Tout de suite.` },
+        ]);
+        await say('sasha', `Au fait… tu fais quoi demain soir ?`);
+        await say('leo', `Kalen nous a eu des places pour Moha MMZ, à l'Élysée Montmartre. Tu viens ?`);
+        emote(sasha, 'happy'); hearts(sasha, 2);
+        await say('sasha', `QUOI ?! Évidemment que je viens !`);
+        // la musique du concert démarre dès qu'on quitte le parc
+        openExit('Quitter le parc', 'Suis le chemin vers la droite pour quitter le parc.', () => startConcertMusic());
+      },
+    });
+  });
+
+  // ---------- Chapitre 5 : Concert de Moha MMZ ----------
+  await chapter('concert', 'Chapitre 5', 'Vendredi — Moha MMZ à l\'Élysée Montmartre', [
+    ['narr', `Vendredi soir. La salle est pleine et Moha MMZ est déjà sur scène.`],
+    ['narr', `Sasha s'est faufilée au premier rang. Kalen et Zoé sont là aussi, évidemment.`],
+  ], async () => {
+    startConcertMusic();
+    setObjective('Rejoins Sasha au premier rang. (Passe voir Kalen et Zoé avant ?)');
+    helper('kalen', 'Parler à Kalen', async () => {
+      emote(speakers.kalen, 'dance');
+      await say('kalen', `Frérot, j'ai un pote dans le staff. Je lui ai glissé qu'il y avait un couple au premier rang.`);
+      await say('leo', `Un couple ? Mais on est pas…`);
+      await say('kalen', `PAS ENCORE. Fais-moi confiance.`);
+      flags.tipShout = true;
+    });
+    helper('zoe', 'Parler à Zoé', async () => {
+      await say('zoe', `Le stand merch vend des bracelets lumineux. Elle va devenir folle, je te jure.`);
+    });
+    interactables.push({
+      pos: () => new THREE.Vector3(6.2, 0, 3.2), r: 1.9, label: 'Stand merch', once: true,
+      run: async () => {
+        await say('narr', `T-shirts, casquettes… et des bracelets lumineux.`);
+        const o = await choose([{ t: `Acheter deux bracelets lumineux.`, buy: true }, { t: `Juste regarder.` }]);
+        if (o.buy) { flags.glow = true; renderInv(); await say('narr', `Leo repart avec deux bracelets qui brillent en rose.`); }
+      },
+    });
+    interactables.push({
+      pos: () => sasha.root.position, r: 2.1, label: 'Parler à Sasha', npc: sasha, once: true,
+      run: async () => {
+        emote(sasha, 'dance');
+        await say('sasha', `T'es là ! Il est trop fort en live, t'as vu ?!`);
+        await ask([
+          { t: `Je savais que t'allais kiffer. C'est pour ça qu'on a pris les places.`, d: 3, r: `T'es le meilleur, sérieux.` },
+          { t: `Je connaissais pas trop avant, mais je comprends pourquoi tu l'aimes.`, d: 3, r: `Attends la suite, tu vas voir.` },
+          { t: `Bof. C'est fort, j'ai mal aux oreilles.`, d: -8, r: `…T'avais qu'à prendre des bouchons.` },
+        ]);
+        if (flags.glow) {
+          await say('leo', `Tiens. Un bracelet lumineux, pour aller avec tes bracelets dorés.`);
+          react(8); flags.glow = false; renderInv();
+          await say('sasha', `On est assortis ! Trop mignon.`);
+        }
+        await say('narr', `Entre deux morceaux, Moha MMZ s'approche du bord de la scène.`);
+        await say('moha', `Faites du bruuuit ! Et grosse dédicace au petit couple du premier rang !`);
+        emote(sasha, 'shy');
+        await say('sasha', `…Le couple ?!`);
+        await ask([
+          { t: `C'est Kalen, je te jure. Il a parlé au staff.`, d: 8, cond: () => flags.tipShout, r: `Mdrr évidemment que c'est Kalen.`, r2: `…Bon, l'idée est pas si nulle.` },
+          { t: `On dément pas ? 😅`, d: 3, r: `…Chut. Écoute la chanson.` },
+          { t: `Mdr il a cru qu'on était ensemble.`, d: 0, r: `Ouais… il a cru.` },
+          { t: `Non non non, on est juste potes ! JUSTE POTES !`, d: -6, r: `Ah. Ouais. Juste potes.` },
+        ]);
+        await say('narr', `Le concert se termine. Ils rentrent sur un nuage.`);
+        await say('sasha', `Demain soir, on va voir le coucher de soleil sur le pont ? Rien que tous les deux.`);
+        openExit('Sortir de la salle', 'Prends la sortie au fond à gauche.', () => fadeOutMusic(1800));
+      },
+    });
+    interactables.push({
+      pos: () => new THREE.Vector3(0.4, 0, -4.2), r: 1.2, label: 'Saluer Moha MMZ', once: true,
+      run: async () => {
+        await say('leo', `MOHA ! T'ES LE MEILLEUR !`);
+        await say('moha', `Merci frérot ! Profite bien de la soirée !`);
+      },
+    });
+  });
+
+  // ---------- Chapitre 6 : Le pont ----------
+  await chapter('bridge', 'Chapitre 6', 'Samedi — Le pont, au coucher du soleil', [
+    ['narr', `Une semaine pile après le salon de thé. Le ciel devient orange. Sasha attend au milieu du pont.`],
+    ['narr', `Kalen et Zoé ont suivi « discrètement ». Leo sent son cœur battre beaucoup trop fort.`],
+  ], async () => {
+    setObjective('Rejoins Sasha au milieu du pont.');
+    helper('kalen', 'Parler à Kalen', async () => {
+      await say('kalen', `C'est maintenant, frérot. Sois toi-même. On est juste derrière.`);
+    });
+    helper('zoe', 'Parler à Zoé', async () => {
+      await say('zoe', `Dernier conseil : laisse-lui le choix. Elle déteste qu'on la mette au pied du mur.`);
+      flags.tipChoice = true;
+    });
+    interactables.push({
+      pos: () => sasha.root.position, r: 2.1, label: 'Parler à Sasha', npc: sasha, once: true,
+      run: async () => {
+        await say('sasha', `C'était une semaine de fou.`);
+        if (flags.jealous) await say('sasha', `Même si t'as été un peu bizarre avec Enzo lundi…`);
+        await say('sasha', `Mais dis-moi… pourquoi tu voulais autant me voir, en vrai ?`);
+        await ask([
+          { t: `Parce que je t'aime bien. Genre, vraiment bien.`, d: 4, fx: () => emote(sasha, 'shy'), r: `…Ah.` },
+          { t: `Comme ça. Pour rien.`, d: -5, r: `Hmm. Ok.` },
+          { t: `J'ai perdu un pari contre Kalen.`, d: -15, r: `PARDON ?!`, r2: `…Dis-moi que tu rigoles.` },
+        ]);
+        if (flags.flower) {
+          await say('leo', `Et… j'ai gardé ça pour toi. Elle vient du parc.`);
+          react(8); flags.flower = false; renderInv();
+          await say('sasha', `Tu l'as gardée depuis jeudi ?! Elle est toute écrasée… j'adore.`);
+        }
+        await say('narr', `Un silence. Sasha regarde le soleil. C'est le moment.`);
+        const last = await choose([
+          { t: `Sasha… tu veux sortir avec moi ?`, d: 3 },
+          { t: `J'ai envie qu'on sorte ensemble. Prends le temps d'y réfléchir, zéro pression.`, d: flags.tipChoice ? 8 : 4 },
+          { t: `Tu vas dire oui, t'as pas trop le choix de toute façon.`, d: -25, pushy: true },
+        ]);
+        await say('leo', last.t);
+        react(last.d);
+        wasPushy = !!last.pushy;
+        await wait(600);
+        await ending();
+      },
+    });
+  });
+}
+
+async function ending() {
+  let title, text;
+  const K = speakers.kalen, Z = speakers.zoe;
+  if (wasPushy) {
+    await say('sasha', `Si, j'ai le choix. Et c'est non.`);
+    await say('leo', `…T'as raison. C'était nul de dire ça. Désolé.`);
+    await say('sasha', `Merci de t'excuser. Mais là, je rentre.`);
+    await say('zoe', `Leo… on en parlera lundi.`);
+    title = 'Fin : Trop lourd'; text = `Un « non » reste un « non ». Leo l'a compris, un peu tard. Zoé t'avait prévenu : laisse-lui le choix.`;
+  } else if (affinity >= YES) {
+    emote(sasha, 'happy'); hearts(sasha, 10, 1.2); sfx.cheer();
+    await say('sasha', `…Oui. Évidemment que oui, idiot.`);
+    hearts(leo, 8, 1.2); emote(leo, 'happy');
+    emote(K, 'happy'); emote(Z, 'happy'); hearts(K, 4); hearts(Z, 4);
+    await say('kalen', `LET'S GOOOOO !`);
+    await say('zoe', `Kalen, chut ! …Bon ok, LET'S GOOO !`);
+    await say('narr', `Elle a dit oui ! ❤`);
+    title = 'Fin : Elle a dit oui !'; text = `Drôle, attentionné, honnête — et bien entouré. Kalen et Zoé peuvent être fiers.`;
+  } else if (affinity >= MAYBE) {
+    emote(sasha, 'shy'); hearts(sasha, 2);
+    await say('sasha', `Laisse-moi un peu de temps…`);
+    await say('sasha', `Mais refais-moi une semaine comme celle-là, et on verra. 😊`);
+    await say('kalen', `C'est pas un non, frérot. C'est PAS un non.`);
+    title = 'Fin : Peut-être…'; text = `Presque ! Écoute tous les conseils de Kalen et Zoé, et trouve les petites attentions cachées dans chaque lieu.`;
+  } else {
+    await say('sasha', `Leo… je t'aime bien. Mais juste en ami.`);
+    await say('leo', `D'accord. Merci d'être honnête avec moi.`);
+    await say('sasha', `On reste potes, hein ?`);
+    await say('kalen', `Viens là, frérot. On va manger un kebab.`);
+    title = 'Fin : La friendzone'; text = `Pas cette fois. Sois toi-même, écoute-la… et parle un peu plus à Kalen et Zoé.`;
+  }
+  mode = 'cut';
+  hideTalk(); setObjective(''); $('help').style.display = 'none';
+  await wait(800);
+  $('endTitle').textContent = title; $('endText').textContent = text; $('endScore').textContent = affinity + ' / 100 (il fallait ' + YES + ')';
+  $('end').classList.remove('hidden');
+}
+
+$('play').onclick = e => { e.stopPropagation(); actx(); $('menu').classList.add('hidden'); story(); };
+$('replay').onclick = e => { e.stopPropagation(); actx(); invCount = 0; $('end').classList.add('hidden'); story(); };
+
+// =====================================================================
+// Boucle principale
+// =====================================================================
+const clock = new THREE.Clock();
+const curLook = new THREE.Vector3(), tPos = new THREE.Vector3(), tLook = new THREE.Vector3();
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+loadEnv('tea');
+leo.root.position.set(-1.5, 0, 0.9); leo.root.rotation.y = -2.4;
+
+window.__game = { leo, sasha, get mode() { return mode; }, get current() { return current && current.label; }, get affinity() { return affinity; }, get its() { return interactables; }, get bgm() { return bgm.style; }, get concert() { return !!(music.el || music.timer); } }; // débogage
+
+let simT = 0;
+// débogage : fait avancer le jeu même si l'onglet est caché
+window.__game.tick = (n = 1) => { for (let i = 0; i < n; i++) { simT += 1 / 30; step(1 / 30, simT); } };
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  simT += dt;
+  step(dt, simT);
+}
+function step(dt, t) {
+
+  if (mode === 'explore') {
+    updatePlayer(dt);
+    showPrompt(nearestInteract());
+    if (leo.root.position.distanceTo(sasha.root.position) < 4) turnTo(sasha.root, angleTo(sasha.root.position, leo.root.position), 1 - Math.exp(-dt * 3));
+    for (const k of ['kalen', 'zoe']) {
+      const n = speakers[k];
+      if (n && !n.walk && leo.root.position.distanceTo(n.root.position) < 3) turnTo(n.root, angleTo(n.root.position, leo.root.position), 1 - Math.exp(-dt * 3));
+    }
+  } else {
+    if (!tweens.length) leo.walk *= 0.85;
+    if (current) showPrompt(null);
+  }
+  if (speakers.serv) turnTo(speakers.serv.root, angleTo(speakers.serv.root.position, leo.root.position) * 0.5, 0.03);
+
+  animChar(leo, t, dt); animChar(sasha, t, dt);
+  for (const n of Object.values(env.npcs)) animChar(n, t, dt);
+  if (env.update) env.update(t, dt);
+  exitRing.rotation.y += dt; if (exitRing.visible) exitRing.children[1].material.opacity = 0.12 + Math.sin(t * 4) * 0.06;
+
+  // caméra
+  const lp = leo.root.position;
+  if (camOverride) {
+    tPos.copy(camOverride.pos); tLook.copy(camOverride.look);
+  } else if (mode === 'menu') {
+    tPos.set(Math.sin(t * 0.2) * 2.5 - 1, 2.3, 3.4); tLook.set(-2.2, 1.2, -0.4);
+  } else if (mode === 'talk' && convo) {
+    const op = convo.root.position;
+    tmpA.set((lp.x + op.x) / 2, 0, (lp.z + op.z) / 2);
+    const dx = op.x - lp.x, dz = op.z - lp.z, L = Math.hypot(dx, dz) || 1;
+    let px = -dz / L, pz = dx / L;
+    if (pz < 0) { px = -px; pz = -pz; }
+    tmpB.set(px, 0, pz + 0.8).normalize();
+    const lift = op.y * 0.5;
+    tPos.set(tmpA.x + tmpB.x * 3.6, 1.95 + lift, tmpA.z + tmpB.z * 3.6);
+    tLook.set(tmpA.x, 1.4 + lift, tmpA.z);
+    if (focus && (focus === leo || focus === convo)) {
+      const fp = focus.root.position;
+      tLook.x += (fp.x - tmpA.x) * 0.25; tLook.z += (fp.z - tmpA.z) * 0.25;
+    } else if (focus && focus !== sasha && focus !== leo) {
+      focus.head.getWorldPosition(tLook);
+    }
+  } else {
+    const [ox, oy, oz] = env.camOff;
+    const cx = env.camX ? Math.max(env.camX[0], Math.min(env.camX[1], lp.x)) : lp.x;
+    tPos.set(cx + ox, oy, lp.z + oz);
+    tLook.set(lp.x, 1.1, lp.z - 0.5);
+    if (mode === 'talk' && focus && focus !== leo) focus.head.getWorldPosition(tLook);
+  }
+  const k = 1 - Math.exp(-dt * (mode === 'explore' ? 6 : 3));
+  camera.position.lerp(tPos, k); curLook.lerp(tLook, k); camera.lookAt(curLook);
+
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.life += dt;
+    f.m.position.y += f.vy * dt; f.m.position.x += Math.sin(f.life * 4 + f.wob) * 0.004;
+    f.m.quaternion.copy(camera.quaternion);
+    f.m.material.opacity = Math.max(0, 1 - f.life / 1.6);
+    if (f.life > 1.6) { scene.remove(f.m); f.m.material.dispose(); fx.splice(i, 1); }
+  }
+  for (let i = tweens.length - 1; i >= 0; i--) if (!tweens[i](dt)) tweens.splice(i, 1);
+
+  renderer.render(scene, camera);
+  placeBubble();
+}
+frame();
+</script>
+</body>
+</html>

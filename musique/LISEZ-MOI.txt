@@ -1,0 +1,7 @@
+Mets ici ton propre fichier audio de « Ma Bulle » (MMZ), renommé exactement :
+
+    ma-bulle.mp3
+
+Il sera joué pendant le concert (chapitre 3).
+Sans ce fichier, le jeu joue une petite instru générée à la place.
+Touche M pendant le jeu pour couper / remettre le son.
