@@ -106,7 +106,7 @@
 <div id="menu" class="overlay">
   <h1>Leo <span>&</span> Sasha</h1>
   <p>Leo a enfin décidé de tenter sa chance avec Sasha. Heureusement, Kalen et Zoé sont là pour l'aider.<br>Balade-toi, écoute leurs conseils… et fais les bons choix, sans être lourd.</p>
-  <p class="keys">ZQSD / WASD / flèches pour marcher · Shift pour courir · E pour interagir · Espace ou clic pour les dialogues · M pour couper le son · − / + pour le volume</p>
+  <p class="keys">ZQSD / WASD / flèches pour marcher · Shift pour courir · E pour interagir · Espace ou clic pour les dialogues · M pour couper le son · V pour couper les voix · − / + pour le volume</p>
   <button class="btn" id="play">Jouer</button>
 </div>
 <div id="end" class="overlay hidden">
@@ -442,6 +442,7 @@ function stopMusic() {
 }
 function toggleMute() {
   music.muted = !music.muted;
+  if (music.muted) hush();
   clearInterval(music.fade);
   if (music.el) music.el.volume = fileVol();
   if (music.master) music.master.gain.value = synthVol();
@@ -500,6 +501,46 @@ const sfx = {
   splat() { hiss(0.2, { vol: 0.22, type: 'lowpass', f: 900, f2: 200 }); tone(180, 0.16, { vol: 0.12, slide: 0.5 }); },
   cheer() { hiss(1.6, { vol: 0.07, f: 1200, q: 0.5 }); sfx.great(); },
 };
+
+
+// =====================================================================
+// Voix des personnages : synthèse vocale intégrée au navigateur (gratuite)
+// =====================================================================
+const tts = { on: !!window.speechSynthesis, voices: [] };
+function loadVoices() { tts.voices = speechSynthesis.getVoices().filter(v => /^fr/i.test(v.lang)); }
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+const FEM = /denise|julie|hortense|eloise|vivienne|am[eé]lie|audrey|aur[eé]lie|marie|c[eé]line|brigitte|coralie|jacqueline|jos[eé]phine|yvette|charline|ariane|female|femme/i;
+const MAL = /henri|paul|claude|r[eé]my|thomas|antoine|j[eé]r[oô]me|alain|maurice|fabrice|guillaume|g[eé]rard|jean|daniel|male|homme/i;
+// g : genre de voix préféré, p : hauteur, r : vitesse, i : quelle voix prendre dans la liste
+const VOX = {
+  leo:   { g: 'm', p: 1.0,  r: 1.05, i: 0 }, kalen: { g: 'm', p: 0.85, r: 1.12, i: 1 },
+  enzo:  { g: 'm', p: 0.75, r: 0.95, i: 2 }, moha:  { g: 'm', p: 0.8,  r: 1.0,  i: 3 },
+  sasha: { g: 'f', p: 1.2,  r: 1.05, i: 0 }, zoe:   { g: 'f', p: 1.0,  r: 1.12, i: 1 },
+  serv:  { g: 'f', p: 1.05, r: 1.0,  i: 2 }, narr:  { g: '',  p: 1.0,  r: 1.1,  i: 0 },
+};
+function pickVoice(c) {
+  const v = tts.voices; if (!v.length) return null;
+  const pool = c.g === 'f' ? v.filter(x => FEM.test(x.name)) : c.g === 'm' ? v.filter(x => MAL.test(x.name) && !FEM.test(x.name)) : v;
+  const list = pool.length ? pool : v;
+  return list[c.i % list.length];
+}
+function speak(who, text) {
+  if (!tts.on || music.muted || !window.speechSynthesis) return false;
+  const c = VOX[who] || VOX.narr;
+  const clean = text.replace(/[\u{1F300}-\u{1FAFF}☀-➿️]/gu, '').replace(/…/g, '...').trim();
+  if (!clean || !/[a-zà-ÿ]/i.test(clean)) return false;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = 'fr-FR'; const vv = pickVoice(c); if (vv) u.voice = vv;
+  u.pitch = c.p; u.rate = c.r; u.volume = Math.min(1, 0.45 + music.vol * 1.6);
+  speechSynthesis.speak(u);
+  return true;
+}
+function hush() { if (window.speechSynthesis) speechSynthesis.cancel(); }
+function toggleVoices() {
+  tts.on = !tts.on; if (!tts.on) hush();
+  musicEl.textContent = tts.on ? '🗣 Voix activées (V pour couper)' : '🔇 Voix coupées (V pour remettre)'; musicEl.style.display = 'block';
+}
 
 // Musique de fond : une petite boucle douce différente pour chaque lieu
 const BGM = {
@@ -1256,6 +1297,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'Enter') onAdvance();
   if (e.code === 'KeyE') { if (advance) onAdvance(); else interact(); }
   if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyV' && !e.repeat) toggleVoices();
   if (e.key === '-' || e.code === 'NumpadSubtract') setVolume(-0.05);
   if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') setVolume(0.05);
   if (/^(Digit|Numpad)[1-4]$/.test(e.code)) { const b = choicesEl.querySelectorAll('button')[+e.code.slice(-1) - 1]; if (b) b.click(); }
@@ -1265,7 +1307,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 function hideTalk() {
-  bubble.classList.add('hidden'); narrEl.classList.add('hidden'); bubbleChar = null; advance = null;
+  bubble.classList.add('hidden'); narrEl.classList.add('hidden'); bubbleChar = null; advance = null; hush();
   for (const s of Object.values(speakers)) if (s) s.talking = false;
 }
 function say(who, text) {
@@ -1281,16 +1323,17 @@ function say(who, text) {
     if (!isN) { nameEl.textContent = NAMES[who]; nameEl.className = who; }
     if (ch) ch.talking = true;
     let i = 0, done = false;
+    const voiced = speak(who, text);
     const draw = () => { el.innerHTML = esc(text.slice(0, i)) + `<span class="ghost">${esc(text.slice(i))}</span>`; };
     draw(); placeBubble();
-    const timer = setInterval(() => { i += 1; draw(); if (i % 3 === 0 && text[i - 1] !== ' ') sfx.blip(who); if (i >= text.length) finish(); }, 22);
+    const timer = setInterval(() => { i += 1; draw(); if (!voiced && i % 3 === 0 && text[i - 1] !== ' ') sfx.blip(who); if (i >= text.length) finish(); }, 22);
     function finish() { clearInterval(timer); i = text.length; draw(); done = true; if (ch) ch.talking = false; }
     // petite pause pour éviter de sauter une réplique par un double appui
     const t0 = performance.now();
     advance = () => {
       if (performance.now() - t0 < 120) return;
       if (!done) { finish(); return; }
-      advance = null; resolve();
+      advance = null; hush(); resolve();
     };
   });
 }

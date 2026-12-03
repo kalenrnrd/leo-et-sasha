@@ -21,4 +21,4 @@ Mets ta propre copie à cet endroit pour l'entendre pendant le concert ; sinon u
 
 - ZQSD / WASD / flèches : marcher — Shift : courir
 - E : interagir — Espace / clic : dialogues — 1 à 4 : choisir une réponse
-- − / + : volume — M : couper le son
+- − / + : volume — M : couper le son — V : couper les voix
