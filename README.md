@@ -1,4 +1,4 @@
-# Leo & Sasha
+# Love Story
 
 Petit jeu 3D à choix (Three.js, un seul fichier `index.html`) : Leo doit convaincre Sasha de sortir avec lui, avec l'aide de Kalen et Zoé.
 
